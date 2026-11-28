@@ -1,5 +1,6 @@
 ## 2026.11.28
 
+- Add status page link
 - Add community forum and issue tracker links
 
 ## 2026.10.23

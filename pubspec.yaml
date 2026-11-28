@@ -3,7 +3,7 @@ description: A Cross platform Midi Piano built with Flutter.
 maintainer: Rody Davis Jr <rody.davis.jr@gmail.com>
 homepage: https://github.com/rodydavis/flutter_piano
 issue_tracker: https://forum.rodydavis.dev/c/the-pocket-piano/issues-bugs/25
-version: 2026.11.28+504
+version: 2026.11.28+505
 publish_to: none
 environment:
   sdk: ">=3.3.0 <4.0.0"
