@@ -4,26 +4,25 @@
 
 ## 2026.10.23
 
-- **Calendar Versioning Migration**: Migrated versioning scheme from Semantic Versioning (`2.0.1`) to Calendar Versioning (`YYYY.M.D+build`, `2026.10.23`).
-- **Automated Multi-Platform CI/CD**: Added automated CI/CD pipelines for Android (AAB, Google Play) and iOS (IPA, TestFlight) with smart change-detection gating and automated release notes.
-- **deploy**: Migrate deployment to TrueNAS Docker and Traefik Ingress
+- Switched to date-based version numbers (for example, 2026.10.23) so it is easier to see when each update was released.
+- General stability and performance improvements.
 
 ## 2.0.0
 
-- Update UI to match related apps
-- Fix piano playback speed
-- Switch to midi engine and support dynamic sustain
-- Add chord detector for keys pressed in landscape
-- Spacebar now can sustain
+- Refreshed the app's design for a cleaner, more consistent look.
+- Fixed piano playback speed.
+- Upgraded the piano sound engine with dynamic sustain support.
+- Added a chord detector when playing in landscape mode.
+- Added support for holding the Spacebar to sustain notes.
 
 ## 1.7.0
 
-- Adding octave control to UI
-- Adding locale for English, German, Spanish, French, Japanese, Korean, Chinese, and Russian
-- Fixing crash on out of memory for some devices
-- Adding sustain
+- Added octave controls to the keyboard.
+- Added language support for English, German, Spanish, French, Japanese, Korean, Chinese, and Russian.
+- Fixed a crash that occurred on some devices when memory was low.
+- Added sustain support.
 
 ## 1.6.0
 
-- Update to Material 3
-- Updating code project to use a different midi synth
+- Refreshed the app's visual design and styling.
+- Upgraded the piano sound engine for improved audio playback.
