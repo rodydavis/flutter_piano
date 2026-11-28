@@ -51,6 +51,10 @@ void main(List<String> args) async {
     return response;
   });
 
+  router.get('/status', (Request request) {
+    return Response.found(_linkStatus);
+  });
+
   // Markdown content routes
   router.get('/<name>', (Request request, String name) async {
     final file = File('content/$name.md');
@@ -138,6 +142,7 @@ const _linkFeatureRequests =
     'https://forum.rodydavis.dev/c/the-pocket-piano/feature-requests/26';
 const _linkHelp =
     'https://forum.rodydavis.dev/c/the-pocket-piano/help-questions/27';
+const _linkStatus = 'https://status.pocketpiano.app';
 
 Future<String> _getBaseLayout({
   required String title,
@@ -151,6 +156,7 @@ Future<String> _getBaseLayout({
     'linkIssues': _linkIssues,
     'linkFeatureRequests': _linkFeatureRequests,
     'linkHelp': _linkHelp,
+    'linkStatus': _linkStatus,
   });
 }
 

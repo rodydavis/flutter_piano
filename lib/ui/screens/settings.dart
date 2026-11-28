@@ -206,6 +206,11 @@ class SettingsScreen extends HookWidget {
                 url:
                     'https://forum.rodydavis.dev/c/the-pocket-piano/help-questions/27',
               ),
+              const _LinkItem(
+                label: 'Service Status',
+                icon: LucideIcons.activity,
+                url: 'https://status.pocketpiano.app',
+              ),
               const SizedBox(height: 32),
 
               // About Section (Premium Design)
