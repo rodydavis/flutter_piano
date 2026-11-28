@@ -1,3 +1,7 @@
+## 2026.11.28
+
+- Add community forum and issue tracker links
+
 ## 2026.10.23
 
 - **Calendar Versioning Migration**: Migrated versioning scheme from Semantic Versioning (`2.0.1`) to Calendar Versioning (`YYYY.M.D+build`, `2026.10.23`).
