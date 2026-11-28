@@ -2,7 +2,7 @@ version: '3.8'
 
 services:
   pocket-piano-web:
-    image: git.rodydavis.dev/rodydavis/the-pocket-piano:latest
+    image: git.rodydavis.dev/rodydavis/pocketpiano.app:latest
     container_name: pocket-piano-web
     restart: unless-stopped
     networks:
