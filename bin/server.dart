@@ -131,6 +131,14 @@ Future<String> _renderTemplate(String name, Map<String, dynamic> values) async {
   return template.renderString(values);
 }
 
+const _linkForum = 'https://forum.rodydavis.dev/c/the-pocket-piano/24';
+const _linkIssues =
+    'https://forum.rodydavis.dev/c/the-pocket-piano/issues-bugs/25';
+const _linkFeatureRequests =
+    'https://forum.rodydavis.dev/c/the-pocket-piano/feature-requests/26';
+const _linkHelp =
+    'https://forum.rodydavis.dev/c/the-pocket-piano/help-questions/27';
+
 Future<String> _getBaseLayout({
   required String title,
   required String content,
@@ -139,8 +147,10 @@ Future<String> _getBaseLayout({
     'title': title,
     'content': content,
     'year': DateTime.now().year,
-    // 'linkDiscord': linkDiscord,
-    // 'linkGithubIssues': linkGithubIssues,
+    'linkForum': _linkForum,
+    'linkIssues': _linkIssues,
+    'linkFeatureRequests': _linkFeatureRequests,
+    'linkHelp': _linkHelp,
   });
 }
 

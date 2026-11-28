@@ -179,6 +179,33 @@ class SettingsScreen extends HookWidget {
                   child: Text(context.locale.resetToDefault),
                 ),
               ],
+              const SizedBox(height: 24),
+
+              // Community & Support Section
+              const _SectionHeader(title: 'Community & Support'),
+              const _LinkItem(
+                label: 'Community Forum',
+                icon: LucideIcons.messageSquare,
+                url: 'https://forum.rodydavis.dev/c/the-pocket-piano/24',
+              ),
+              const _LinkItem(
+                label: 'Issues & Bugs',
+                icon: LucideIcons.bug,
+                url:
+                    'https://forum.rodydavis.dev/c/the-pocket-piano/issues-bugs/25',
+              ),
+              const _LinkItem(
+                label: 'Feature Requests',
+                icon: LucideIcons.lightbulb,
+                url:
+                    'https://forum.rodydavis.dev/c/the-pocket-piano/feature-requests/26',
+              ),
+              const _LinkItem(
+                label: 'Help & Questions',
+                icon: LucideIcons.circleHelp,
+                url:
+                    'https://forum.rodydavis.dev/c/the-pocket-piano/help-questions/27',
+              ),
               const SizedBox(height: 32),
 
               // About Section (Premium Design)
@@ -306,6 +333,48 @@ class _ThemeItem extends StatelessWidget {
               ],
             ),
             if (isSelected) const Icon(LucideIcons.check, size: 16),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LinkItem extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final String url;
+
+  const _LinkItem({
+    required this.label,
+    required this.icon,
+    required this.url,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: ShadButton.outline(
+        onPressed: () async {
+          final uri = Uri.parse(url);
+          if (await canLaunchUrl(uri)) {
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          }
+        },
+        mainAxisAlignment: MainAxisAlignment.start,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16),
+                const SizedBox(width: 12),
+                Text(label),
+              ],
+            ),
+            const Icon(LucideIcons.externalLink, size: 16),
           ],
         ),
       ),
