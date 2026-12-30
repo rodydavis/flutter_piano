@@ -1,0 +1,54 @@
+# The Pocket Piano — Mendel-style Feature Flag Registry
+# Checked into git as the source of truth; synced to telemetry.rodydavis.dev via Gitea push webhook.
+
+flag {
+  key: "chord_recognition"
+  title: "Chord Recognition"
+  description: "Detect and display played chords in the top bar while playing."
+  owner: "rody"
+  type: BOOL
+  default_bool: true
+  kill_switch: false
+  targeting {
+    platforms: ["ios", "android", "web"]
+    rollout_percent: 100.0
+    salt: "chord_recognition_r1"
+  }
+}
+
+flag {
+  key: "split_keyboard"
+  title: "Split Keyboard"
+  description: "Allow displaying two stacked piano keyboards on tall screens."
+  owner: "rody"
+  type: BOOL
+  default_bool: true
+  kill_switch: false
+  targeting {
+    platforms: ["ios", "android", "web"]
+    rollout_percent: 100.0
+    salt: "split_keyboard_r1"
+  }
+}
+
+flag {
+  key: "exp_sustain_pedal"
+  title: "Sustain Pedal Control"
+  description: "Experimental on-screen sustain pedal toggle for multi-note chord resonance."
+  owner: "rody"
+  type: BOOL
+  default_bool: false
+  kill_switch: false
+  targeting {
+    platforms: ["ios", "android", "web"]
+    groups: ["beta_testers"]
+    rollout_percent: 0.0
+    salt: "exp_sustain_pedal_r1"
+  }
+  experimental {
+    enabled: true
+    default_on_for_eligible: true
+    groups: ["beta_testers"]
+    rollout_percent: 100.0
+  }
+}

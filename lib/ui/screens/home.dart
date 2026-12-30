@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
+import 'package:observability_flutter/observability_flutter.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../../src/flags/pocketpiano_flag.dart';
 import '../../src/services/settings.dart';
 import '../../src/services/injection.dart';
 import '../widgets/locale.dart';
@@ -20,10 +22,22 @@ class Home extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final settingsService = getIt<SettingsService>();
+    final observability =
+        getIt.isRegistered<Observability>() ? getIt<Observability>() : null;
     final splitKeyboard = useListenableSelector(
       settingsService.splitKeyboard,
       () => settingsService.splitKeyboard.value,
     );
+    final chordRecognitionEnabled = observability?.flags.isEnabled(
+          PocketPianoFlag.chordRecognition,
+          fallback: true,
+        ) ??
+        true;
+    final splitKeyboardFlagEnabled = observability?.flags.isEnabled(
+          PocketPianoFlag.splitKeyboard,
+          fallback: true,
+        ) ??
+        true;
 
     final focusNode = useFocusNode();
     final octave = useOctave();
@@ -59,7 +73,7 @@ class Home extends HookWidget {
     final shadTheme = ShadTheme.of(context);
 
     return LayoutBuilder(builder: (context, dimens) {
-      final canSplit = dimens.maxHeight > 600;
+      final canSplit = dimens.maxHeight > 600 && splitKeyboardFlagEnabled;
       final showControls = dimens.maxWidth > 550;
       final isLandscape =
           dimens.maxWidth > dimens.maxHeight || dimens.minWidth > 500;
@@ -73,7 +87,9 @@ class Home extends HookWidget {
             title: Row(
               children: [
                 Text(context.locale.title),
-                if (isLandscape && chord.chord.isNotEmpty) ...[
+                if (chordRecognitionEnabled &&
+                    isLandscape &&
+                    chord.chord.isNotEmpty) ...[
                   const SizedBox(width: 12),
                   Container(
                     padding:
@@ -116,12 +132,23 @@ class Home extends HookWidget {
               Text('${context.locale.sustain}:'),
               ShadSwitch(
                 value: sustain.value,
-                onChanged: sustain.setSustain,
+                onChanged: (value) {
+                  observability?.telemetry.recordInteraction(
+                    'home.sustain.toggle',
+                    attributes: {'enabled': value},
+                  );
+                  sustain.setSustain(value);
+                },
               ),
               if (canSplit) ...[
                 ShadIconButton.ghost(
                   onPressed: () async {
-                    settingsService.splitKeyboard.value = !splitKeyboard;
+                    final next = !splitKeyboard;
+                    observability?.telemetry.recordInteraction(
+                      'home.split_keyboard.toggle',
+                      attributes: {'enabled': next},
+                    );
+                    settingsService.splitKeyboard.value = next;
                   },
                   icon: Icon(!splitKeyboard
                       ? LucideIcons.layoutPanelTop
@@ -129,7 +156,12 @@ class Home extends HookWidget {
                 ),
               ],
               ShadIconButton.ghost(
-                onPressed: () => context.push('/settings'),
+                onPressed: () {
+                  observability?.telemetry.recordInteraction(
+                    'home.settings.open',
+                  );
+                  context.push('/settings');
+                },
                 icon: const Icon(LucideIcons.settings),
               ),
             ],

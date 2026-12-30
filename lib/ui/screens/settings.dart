@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_piano/l10n/app_localizations.dart';
 import 'package:go_router/go_router.dart';
+import 'package:observability_flutter/observability_flutter.dart';
 import 'package:recase/recase.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -15,9 +16,14 @@ import '../widgets/color_picker.dart';
 import '../widgets/locale.dart';
 
 class SettingsScreen extends HookWidget {
-  const SettingsScreen({super.key, required this.settings});
+  const SettingsScreen({
+    super.key,
+    required this.settings,
+    this.observability,
+  });
 
   final SettingsService settings;
+  final Observability? observability;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +43,10 @@ class SettingsScreen extends HookWidget {
         settings.disableScroll, () => settings.disableScroll.value);
     final currentLocale =
         useListenableSelector(settings.locale, () => settings.locale.value);
+    final enableTelemetry = useListenableSelector(
+      settings.enableTelemetry,
+      () => settings.enableTelemetry.value,
+    );
 
     final shadTheme = ShadTheme.of(context);
 
@@ -180,6 +190,105 @@ class SettingsScreen extends HookWidget {
                 ),
               ],
               const SizedBox(height: 24),
+
+              // Diagnostics & Privacy Section
+              const _SectionHeader(title: 'Diagnostics & Privacy'),
+              if (observability != null)
+                TelemetryPrivacySection(
+                  telemetry: observability!.telemetry,
+                  logging: observability!.logging,
+                  showDeviceId: true,
+                  tileBuilder: (context, data) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(child: Text(data.title)),
+                            const SizedBox(width: 12),
+                            ShadSwitch(
+                              key: const ValueKey('telemetry_opt_out_switch'),
+                              value: data.value,
+                              onChanged: (value) {
+                                settings.enableTelemetry.value = value;
+                                data.onChanged(value);
+                              },
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(data.subtitle, style: shadTheme.textTheme.muted),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _SettingRow(
+                      label: 'Send anonymous diagnostics & crash reports',
+                      child: ShadSwitch(
+                        key: const ValueKey('telemetry_opt_out_switch'),
+                        value: enableTelemetry,
+                        onChanged: (value) =>
+                            settings.enableTelemetry.value = value,
+                      ),
+                    ),
+                    Text(
+                      'No cross-app tracking. Turning this off immediately '
+                      'deletes any diagnostics waiting to be sent.',
+                      style: shadTheme.textTheme.muted,
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 24),
+
+              // Experimental Features Section
+              if (observability != null) ...[
+                const _SectionHeader(title: 'Experimental Features'),
+                ExperimentalFeaturesSection(
+                  flags: observability!.flags,
+                  telemetry: observability!.telemetry.client,
+                  showBetaInviteCodeInput: true,
+                  showHeader: false,
+                  tileBuilder: (context, entry, onChanged) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(child: Text(entry.title)),
+                            const SizedBox(width: 12),
+                            ShadSwitch(
+                              key: ValueKey('experimental_flag_${entry.key}'),
+                              value: entry.isEnabled,
+                              onChanged: onChanged,
+                            ),
+                          ],
+                        ),
+                        if (entry.description.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            entry.description,
+                            style: shadTheme.textTheme.muted,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  buttonBuilder: (context, label, onPressed) =>
+                      ShadButton.outline(
+                    onPressed: onPressed,
+                    child: Text(label),
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
 
               // Community & Support Section
               const _SectionHeader(title: 'Community & Support'),

@@ -1,9 +1,61 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
+import 'package:observability_flutter/observability_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'src/flags/pocketpiano_flag.dart';
 import 'src/services/injection.dart';
+import 'src/version.dart';
 import 'ui/screens/app.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await configureDependencies();
-  runApp(const ThePocketPiano());
+/// Canonical telemetry hub URL (overridable via `--dart-define`).
+const String kPocketPianoTelemetryBaseUrl = String.fromEnvironment(
+  'TELEMETRY_BASE_URL',
+  defaultValue: kDefaultTelemetryBaseUrl,
+);
+
+/// Public client write key (`pk_*`, injected via `--dart-define`).
+const String kPocketPianoTelemetryAppKey = String.fromEnvironment(
+  'TELEMETRY_APP_KEY',
+);
+
+final Logger _mainLog = Logger('pocketpiano.main');
+
+void main() {
+  runZonedGuarded(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
+      await configureDependencies();
+
+      final obs = await ObservabilityFlutter.init(
+        appSlug: 'pocketpiano',
+        appWriteKey: kPocketPianoTelemetryAppKey,
+        hubBaseUrl: kPocketPianoTelemetryBaseUrl,
+        appVersion: packageVersion,
+        flagDefaults: PocketPianoFlag.defaultMap,
+        enableMandatoryStream: false,
+        wireCrashHandlers: true,
+        wireLifecycleFlush: true,
+        sharedPreferences: getIt<SharedPreferences>(),
+      );
+      obs.telemetry.bindFlags(obs.flags);
+      getIt.registerSingleton<Observability>(obs);
+
+      runApp(const ThePocketPiano());
+    },
+    (Object error, StackTrace stackTrace) {
+      _mainLog.severe('Uncaught zone error', error, stackTrace);
+      final obs = ObservabilityFlutter.instance;
+      if (obs != null) {
+        obs.telemetry.recordPlatformError(error, stackTrace);
+        unawaited(
+          obs.telemetry.flushBestEffort(
+            timeout: Observability.crashFlushTimeout,
+          ),
+        );
+      }
+    },
+  );
 }

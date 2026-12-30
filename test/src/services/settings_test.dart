@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_piano/src/models/settings_models.dart';
 import 'package:flutter_piano/src/services/settings.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:observability_flutter/observability_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -22,6 +23,8 @@ void main() {
         'colorRole': 'primary',
         'haptics': false,
         'locale': 'fr',
+        ObservabilityPrefs.telemetryEnabledKey: false,
+        ObservabilityPrefs.inviteCodeHashKey: 'abc123hash',
       });
       prefs = await SharedPreferences.getInstance();
     });
@@ -39,6 +42,8 @@ void main() {
       expect(service.colorRole.value, ColorRole.primary);
       expect(service.haptics.value, false);
       expect(service.locale.value, const Locale('fr'));
+      expect(service.enableTelemetry.value, false);
+      expect(service.betaInviteCodeHash.value, 'abc123hash');
     });
 
     test('updates SharedPreferences when values change', () async {
@@ -76,6 +81,15 @@ void main() {
       
       service.locale.value = null;
       expect(prefs.containsKey('locale'), false);
+
+      service.enableTelemetry.value = true;
+      expect(prefs.getBool(ObservabilityPrefs.telemetryEnabledKey), true);
+
+      service.betaInviteCodeHash.value = 'newhash';
+      expect(prefs.getString(ObservabilityPrefs.inviteCodeHashKey), 'newhash');
+
+      service.betaInviteCodeHash.value = null;
+      expect(prefs.containsKey(ObservabilityPrefs.inviteCodeHashKey), false);
     });
 
     test('defaults to standard values if SharedPreferences is empty', () async {
@@ -93,6 +107,8 @@ void main() {
       expect(service.colorRole.value, ColorRole.monoChrome);
       expect(service.haptics.value, true);
       expect(service.locale.value, null);
+      expect(service.enableTelemetry.value, true);
+      expect(service.betaInviteCodeHash.value, null);
     });
   });
 }

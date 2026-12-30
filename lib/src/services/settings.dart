@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:injectable/injectable.dart';
+import 'package:observability_flutter/observability_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/settings_models.dart';
@@ -22,6 +23,8 @@ class SettingsService {
   final colorRole = ValueNotifier<ColorRole>(ColorRole.monoChrome);
   final haptics = ValueNotifier<bool>(true);
   final locale = ValueNotifier<Locale?>(null);
+  final enableTelemetry = ValueNotifier<bool>(true);
+  final betaInviteCodeHash = ValueNotifier<String?>(null);
 
   void _loadSettings() {
     disableScroll.value = _prefs.getBool('disableScroll') ?? false;
@@ -52,11 +55,17 @@ class SettingsService {
       );
     }
     haptics.value = _prefs.getBool('haptics') ?? true;
-    
+
     final localeName = _prefs.getString('locale');
     if (localeName != null) {
       locale.value = Locale(localeName);
     }
+
+    enableTelemetry.value =
+        _prefs.getBool(ObservabilityPrefs.telemetryEnabledKey) ?? true;
+    final inviteHash = _prefs.getString(ObservabilityPrefs.inviteCodeHashKey);
+    betaInviteCodeHash.value =
+        (inviteHash != null && inviteHash.isNotEmpty) ? inviteHash : null;
 
     _setupListeners();
   }
@@ -76,6 +85,20 @@ class SettingsService {
         _prefs.setString('locale', locale.value!.languageCode);
       } else {
         _prefs.remove('locale');
+      }
+    });
+    enableTelemetry.addListener(
+      () => _prefs.setBool(
+        ObservabilityPrefs.telemetryEnabledKey,
+        enableTelemetry.value,
+      ),
+    );
+    betaInviteCodeHash.addListener(() {
+      final value = betaInviteCodeHash.value;
+      if (value != null && value.isNotEmpty) {
+        _prefs.setString(ObservabilityPrefs.inviteCodeHashKey, value);
+      } else {
+        _prefs.remove(ObservabilityPrefs.inviteCodeHashKey);
       }
     });
   }
