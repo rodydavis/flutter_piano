@@ -18,12 +18,16 @@ dependencies:
   injectable: ^2.5.0
   go_router: ^14.7.2
   logging: ^1.3.0
-  # TODO(post-telemetry-push): switch to git: https://git.rodydavis.dev/rodydavis/telemetry.git ref: dart-observability-v0.1.0
   observability_core:
-    path: ../telemetry/packages/dart/observability_core
-  # TODO(post-telemetry-push): switch to git: https://git.rodydavis.dev/rodydavis/telemetry.git ref: dart-observability-v0.1.0
+    git:
+      url: https://git.rodydavis.dev/rodydavis/telemetry.git
+      ref: abbe9397e900d97967d1968694bc482b73714056 # dart-observability-v0.1.0
+      path: packages/dart/observability_core
   observability_flutter:
-    path: ../telemetry/packages/dart/observability_flutter
+    git:
+      url: https://git.rodydavis.dev/rodydavis/telemetry.git
+      ref: abbe9397e900d97967d1968694bc482b73714056 # dart-observability-v0.1.0
+      path: packages/dart/observability_flutter
   recase: ^4.1.0
   shared_preferences: ^2.3.2
   signals_flutter: ^7.0.0

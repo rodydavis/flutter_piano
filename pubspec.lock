@@ -720,16 +720,20 @@ packages:
   observability_core:
     dependency: "direct main"
     description:
-      path: "../telemetry/packages/dart/observability_core"
-      relative: true
-    source: path
+      path: "packages/dart/observability_core"
+      ref: abbe9397e900d97967d1968694bc482b73714056
+      resolved-ref: abbe9397e900d97967d1968694bc482b73714056
+      url: "https://git.rodydavis.dev/rodydavis/telemetry.git"
+    source: git
     version: "0.1.0"
   observability_flutter:
     dependency: "direct main"
     description:
-      path: "../telemetry/packages/dart/observability_flutter"
-      relative: true
-    source: path
+      path: "packages/dart/observability_flutter"
+      ref: abbe9397e900d97967d1968694bc482b73714056
+      resolved-ref: abbe9397e900d97967d1968694bc482b73714056
+      url: "https://git.rodydavis.dev/rodydavis/telemetry.git"
+    source: git
     version: "0.1.0"
   package_config:
     dependency: transitive

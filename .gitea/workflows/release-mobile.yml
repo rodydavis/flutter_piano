@@ -45,7 +45,7 @@ jobs:
         run: |
           if [ -n "${GIT_TOKEN:-}" ]; then
             git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "https://git.rodydavis.dev/"
-            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "ssh://git@git.rodydavis.dev:2222/"
+            git config --global --add "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "ssh://git@git.rodydavis.dev:2222/"
           fi
 
       - name: Resolve Dependencies
@@ -100,7 +100,7 @@ jobs:
         run: |
           if [ -n "${GIT_TOKEN:-}" ]; then
             git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "https://git.rodydavis.dev/"
-            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "ssh://git@git.rodydavis.dev:2222/"
+            git config --global --add "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "ssh://git@git.rodydavis.dev:2222/"
           fi
 
       - name: Resolve Dependencies
@@ -164,7 +164,7 @@ jobs:
         run: |
           if [ -n "${GIT_TOKEN:-}" ]; then
             git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "https://git.rodydavis.dev/"
-            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "ssh://git@git.rodydavis.dev:2222/"
+            git config --global --add "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "ssh://git@git.rodydavis.dev:2222/"
           fi
 
       - name: Resolve Dependencies
@@ -228,7 +228,7 @@ jobs:
         run: |
           if [ -n "${GIT_TOKEN:-}" ]; then
             git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "https://git.rodydavis.dev/"
-            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "ssh://git@git.rodydavis.dev:2222/"
+            git config --global --add "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "ssh://git@git.rodydavis.dev:2222/"
           fi
 
       - name: Resolve Dependencies
