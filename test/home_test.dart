@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_piano/src/flags/pocketpiano_flag.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:flutter_piano/src/services/player.dart';
 import 'package:flutter_piano/src/services/settings.dart';
 import 'package:flutter_piano/src/services/injection.dart';
@@ -190,5 +191,35 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(PianoView), findsOneWidget);
+  });
+
+  testWidgets('Compact mobile AppBar avoids clipping controls at 320px width', (
+    WidgetTester tester,
+  ) async {
+    when(() => mockPlayerService.stopSustain()).thenAnswer((_) async {});
+    when(() => mockPlayerService.setSustain(any())).thenReturn(null);
+
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const ThePocketPiano());
+    for (int i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(tester.takeException(), isNull);
+    final appBarRect = tester.getRect(find.byType(AppBar));
+    final settingsRect = tester.getRect(find.byIcon(LucideIcons.settings));
+    final switchRect = tester.getRect(find.byType(ShadSwitch));
+
+    // All AppBar controls stay inside the 320px viewport without clipping.
+    expect(settingsRect.right, lessThanOrEqualTo(appBarRect.right));
+    expect(switchRect.right, lessThanOrEqualTo(settingsRect.left));
+    expect(switchRect.left, greaterThan(appBarRect.left));
+
+    // Toggling sustain switch on compact mobile works cleanly.
+    await tester.tap(find.byType(ShadSwitch));
+    await tester.pump(const Duration(milliseconds: 100));
+    verify(() => mockPlayerService.setSustain(true)).called(1);
   });
 }

@@ -129,8 +129,8 @@ class ReleaseNotesGenerator {
   final String? giteaToken;
 
   ReleaseNotesGenerator({
-    this.repoUrl = 'https://git.rodydavis.dev/rodydavis/the-pocket-piano',
-    this.repoName = 'rodydavis/the-pocket-piano',
+    this.repoUrl = 'https://git.rodydavis.dev/rodydavis/pocketpiano.app',
+    this.repoName = 'rodydavis/pocketpiano.app',
     this.apiBaseUrl = 'https://git.rodydavis.dev',
     this.giteaToken,
   });
@@ -311,7 +311,7 @@ class ReleaseNotesGenerator {
     buffer.writeln('| Service | Registry Image | Tag(s) | Architecture |');
     buffer.writeln('| :--- | :--- | :--- | :--- |');
     buffer.writeln(
-      '| **Web App** | `git.rodydavis.dev/rodydavis/the-pocket-piano` | `:latest` | `linux/amd64` |',
+      '| **Web App** | `git.rodydavis.dev/rodydavis/pocketpiano.app` | `:latest` | `linux/amd64` |',
     );
     buffer.writeln();
 
@@ -529,7 +529,6 @@ void main(List<String> rawArgs) async {
     ..addOption(
       'repo',
       help: 'Gitea repository (owner/repo)',
-      defaultsTo: 'rodydavis/the-pocket-piano',
     )
     ..addOption(
       'url',
@@ -580,7 +579,7 @@ void main(List<String> rawArgs) async {
       Platform.environment['GITHUB_REPOSITORY'] ??
       Platform.environment['GITEA_REPO'] ??
       dotEnv['GITEA_REPO'] ??
-      'rodydavis/the-pocket-piano';
+      'rodydavis/pocketpiano.app';
   final channel = results['channel'] as String;
   final metadataDir = Directory(results['metadata-dir'] as String);
   final shouldUploadAssets = results['upload-assets'] as bool;

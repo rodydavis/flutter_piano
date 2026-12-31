@@ -36,13 +36,15 @@ void main() {
       expect(result.current.value, false);
     });
 
-    testWidgets('calls player.stopSustain() when sustain is set to false', (tester) async {
+    testWidgets('calls player.setSustain(true) on enable and stopSustain() on disable', (tester) async {
       when(() => mockPlayerService.stopSustain()).thenAnswer((_) async {});
+      when(() => mockPlayerService.setSustain(true)).thenReturn(null);
 
       final result = await buildHook(() => useSustain());
 
       // Set to true first
       await act(() => result.current.setSustain(true));
+      verify(() => mockPlayerService.setSustain(true)).called(1);
       verifyNever(() => mockPlayerService.stopSustain());
 
       // Set to false

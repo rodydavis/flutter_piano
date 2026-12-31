@@ -130,6 +130,7 @@ class Home extends HookWidget {
         return LayoutBuilder(builder: (context, dimens) {
           final canSplit = dimens.maxHeight > 600 && splitKeyboardFlagEnabled;
           final showControls = dimens.maxWidth > 550;
+          final isCompact = dimens.maxWidth < 430;
           final isLandscape =
               dimens.maxWidth > dimens.maxHeight || dimens.minWidth > 500;
 
@@ -139,9 +140,19 @@ class Home extends HookWidget {
             onKeyEvent: onKeyEvent,
             child: Scaffold(
               appBar: AppBar(
+                titleSpacing: isCompact ? 8 : null,
                 title: Row(
                   children: [
-                    Text(context.locale.title),
+                    Expanded(
+                      child: _MarqueeText(
+                        text: context.locale.title,
+                        style: isCompact
+                            ? shadTheme.textTheme.p.copyWith(
+                                fontWeight: FontWeight.w600,
+                              )
+                            : null,
+                      ),
+                    ),
                     if (chordRecognitionEnabled &&
                         isLandscape &&
                         chord.chord.isNotEmpty) ...[
@@ -228,16 +239,28 @@ class Home extends HookWidget {
                     ),
                     const SizedBox(width: 10),
                   ],
-                  Text('${context.locale.sustain}:'),
-                  ShadSwitch(
-                    value: sustain.value,
-                    onChanged: (value) {
-                      sessionTracker.onSustainChanged(
-                        value,
-                        inputMethod: InputMethod.touch,
-                      );
-                      sustain.setSustain(value);
-                    },
+                  if (!isCompact) Text('${context.locale.sustain}:'),
+                  Tooltip(
+                    message: context.locale.sustain,
+                    child: Semantics(
+                      label: context.locale.sustain,
+                      toggled: sustain.value,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isCompact ? 4 : 6,
+                        ),
+                        child: ShadSwitch(
+                          value: sustain.value,
+                          onChanged: (value) {
+                            sessionTracker.onSustainChanged(
+                              value,
+                              inputMethod: InputMethod.touch,
+                            );
+                            sustain.setSustain(value);
+                          },
+                        ),
+                      ),
+                    ),
                   ),
                   if (canSplit) ...[
                     ShadIconButton.ghost(
@@ -303,6 +326,142 @@ class Home extends HookWidget {
             ),
           );
         });
+      },
+    );
+  }
+}
+
+class _MarqueeText extends StatefulWidget {
+  const _MarqueeText({
+    required this.text,
+    this.style,
+  });
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  State<_MarqueeText> createState() => _MarqueeTextState();
+}
+
+class _MarqueeTextState extends State<_MarqueeText>
+    with SingleTickerProviderStateMixin {
+  late final ScrollController _scrollController;
+  AnimationController? _animationController;
+  double _maxScrollExtent = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController = ScrollController();
+  }
+
+  @override
+  void dispose() {
+    _animationController?.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _syncMarquee(double overflowWidth, bool disableAnimations) {
+    if (overflowWidth <= 0 || disableAnimations) {
+      if (_animationController != null) {
+        _animationController!.stop();
+        _animationController!.dispose();
+        _animationController = null;
+      }
+      _maxScrollExtent = 0;
+      if (_scrollController.hasClients && _scrollController.offset != 0) {
+        _scrollController.jumpTo(0);
+      }
+      return;
+    }
+
+    if ((_maxScrollExtent - overflowWidth).abs() < 1.0 &&
+        _animationController != null) {
+      return;
+    }
+
+    _maxScrollExtent = overflowWidth;
+    _animationController?.dispose();
+
+    // Smooth back-and-forth marquee (~35 px/s) with a brief pause at each end.
+    final travelMs = ((overflowWidth / 35.0) * 1000).round().clamp(1200, 6000);
+    final controller = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: travelMs),
+    );
+    controller.addListener(() {
+      if (_scrollController.hasClients) {
+        final maxExtent = _scrollController.position.maxScrollExtent;
+        if (maxExtent > 0) {
+          _scrollController.jumpTo(
+            Curves.easeInOut.transform(controller.value) * maxExtent,
+          );
+        }
+      }
+    });
+    _animationController = controller;
+    controller.repeat(reverse: true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveStyle = DefaultTextStyle.of(context).style.merge(widget.style);
+    final textDirection = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        if (!maxWidth.isFinite || maxWidth <= 0) {
+          return Text(
+            widget.text,
+            style: widget.style,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            softWrap: false,
+          );
+        }
+
+        final painter = TextPainter(
+          text: TextSpan(text: widget.text, style: effectiveStyle),
+          maxLines: 1,
+          textDirection: textDirection,
+          textScaler: textScaler,
+        )..layout();
+
+        final overflow = painter.width - maxWidth;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _syncMarquee(overflow, disableAnimations);
+          }
+        });
+
+        if (overflow <= 0 || disableAnimations) {
+          return Text(
+            widget.text,
+            style: widget.style,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            softWrap: false,
+          );
+        }
+
+        return ClipRect(
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            child: Text(
+              widget.text,
+              style: widget.style,
+              maxLines: 1,
+              softWrap: false,
+            ),
+          ),
+        );
       },
     );
   }

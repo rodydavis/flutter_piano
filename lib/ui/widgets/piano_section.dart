@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 
@@ -11,16 +12,21 @@ class PianoSection extends HookWidget {
     required this.onPlay,
     this.onStop,
     required this.settings,
+    this.activeMidis,
+    this.registry,
   });
 
   final int index;
   final ValueChanged<int> onPlay;
   final ValueChanged<int>? onStop;
   final SettingsService settings;
+  final ValueListenable<Set<int>>? activeMidis;
+  final PianoKeyRegistry? registry;
 
   @override
   Widget build(BuildContext context) {
-    final keyWidth = useListenableSelector(settings.keyWidth, () => settings.keyWidth.value);
+    final keyWidth =
+        useListenableSelector(settings.keyWidth, () => settings.keyWidth.value);
     final int i = index * 12;
     return SafeArea(
       child: Stack(
@@ -43,14 +49,14 @@ class PianoSection extends HookWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Container(width: keyWidth * .5),
+                SizedBox(width: keyWidth * .5),
                 _buildKey(25 + i, true),
                 _buildKey(27 + i, true),
-                Container(width: keyWidth),
+                SizedBox(width: keyWidth),
                 _buildKey(30 + i, true),
                 _buildKey(32 + i, true),
                 _buildKey(34 + i, true),
-                Container(width: keyWidth * .5),
+                SizedBox(width: keyWidth * .5),
               ],
             ),
           ),
@@ -64,6 +70,8 @@ class PianoSection extends HookWidget {
       settings: settings,
       midi: midi,
       accidental: accidental,
+      activeMidis: activeMidis,
+      registry: registry,
       onPlay: () => onPlay(midi),
       onStop: onStop != null ? () => onStop!(midi) : null,
     );

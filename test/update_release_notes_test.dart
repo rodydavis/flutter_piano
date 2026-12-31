@@ -34,13 +34,13 @@ void main() {
       );
 
       final line = commit.formatMarkdown(
-        'https://git.rodydavis.dev/rodydavis/the-pocket-piano',
+        'https://git.rodydavis.dev/rodydavis/pocketpiano.app',
       );
       expect(line, contains('**ui**: add dark mode high-contrast palette'));
       expect(
         line,
         contains(
-          '([`0123456`](https://git.rodydavis.dev/rodydavis/the-pocket-piano/commit/0123456789abcdef))',
+          '([`0123456`](https://git.rodydavis.dev/rodydavis/pocketpiano.app/commit/0123456789abcdef))',
         ),
       );
     });

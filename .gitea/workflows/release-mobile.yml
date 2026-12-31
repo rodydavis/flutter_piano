@@ -67,21 +67,6 @@ jobs:
           dart test test/update_release_notes_test.dart
           flutter test
 
-      - name: Configure git authentication for private dependencies
-        shell: bash
-        env:
-          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
-        run: |
-          if [ -n "${GIT_TOKEN:-}" ]; then
-            {
-              echo "GIT_CONFIG_COUNT=2"
-              echo "GIT_CONFIG_KEY_0=url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf"
-              echo "GIT_CONFIG_VALUE_0=https://git.rodydavis.dev/"
-              echo "GIT_CONFIG_KEY_1=url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf"
-              echo "GIT_CONFIG_VALUE_1=ssh://git@git.rodydavis.dev:2222/"
-            } >> "$GITHUB_ENV"
-          fi
-
   # ==========================================
   # 1. Android Build & Google Play Pipeline
   # ==========================================
@@ -145,21 +130,6 @@ jobs:
           google_play_status: completed
           shorebird_token: ${{ secrets.SHOREBIRD_TOKEN }}
 
-      - name: Configure git authentication for private dependencies
-        shell: bash
-        env:
-          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
-        run: |
-          if [ -n "${GIT_TOKEN:-}" ]; then
-            {
-              echo "GIT_CONFIG_COUNT=2"
-              echo "GIT_CONFIG_KEY_0=url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf"
-              echo "GIT_CONFIG_VALUE_0=https://git.rodydavis.dev/"
-              echo "GIT_CONFIG_KEY_1=url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf"
-              echo "GIT_CONFIG_VALUE_1=ssh://git@git.rodydavis.dev:2222/"
-            } >> "$GITHUB_ENV"
-          fi
-
   # ==========================================
   # 2. iOS Build & TestFlight Pipeline
   # ==========================================
@@ -222,21 +192,6 @@ jobs:
           apple_id_password: ${{ secrets.AC_PASSWORD }}
           shorebird_token: ${{ secrets.SHOREBIRD_TOKEN }}
 
-      - name: Configure git authentication for private dependencies
-        shell: bash
-        env:
-          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
-        run: |
-          if [ -n "${GIT_TOKEN:-}" ]; then
-            {
-              echo "GIT_CONFIG_COUNT=2"
-              echo "GIT_CONFIG_KEY_0=url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf"
-              echo "GIT_CONFIG_VALUE_0=https://git.rodydavis.dev/"
-              echo "GIT_CONFIG_KEY_1=url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf"
-              echo "GIT_CONFIG_VALUE_1=ssh://git@git.rodydavis.dev:2222/"
-            } >> "$GITHUB_ENV"
-          fi
-
   # ==========================================
   # 3. Publish Release Notes & Assets to Gitea
   # ==========================================
@@ -293,19 +248,5 @@ jobs:
           echo "Updating release notes for tag: $REF_NAME"
           dart scripts/update_release_notes.dart \
             --tag "$REF_NAME" \
+            --repo "${{ github.repository }}" \
             --token "$GIT_TOKEN"
-
-      - name: Configure git authentication for private dependencies
-        shell: bash
-        env:
-          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
-        run: |
-          if [ -n "${GIT_TOKEN:-}" ]; then
-            {
-              echo "GIT_CONFIG_COUNT=2"
-              echo "GIT_CONFIG_KEY_0=url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf"
-              echo "GIT_CONFIG_VALUE_0=https://git.rodydavis.dev/"
-              echo "GIT_CONFIG_KEY_1=url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf"
-              echo "GIT_CONFIG_VALUE_1=ssh://git@git.rodydavis.dev:2222/"
-            } >> "$GITHUB_ENV"
-          fi

@@ -18,7 +18,9 @@ SustainState useSustain() {
 
   void setSustain(bool val) {
     sustain.value = val;
-    if (!val) {
+    if (val) {
+      player.setSustain(true);
+    } else {
       player.stopSustain();
     }
   }
