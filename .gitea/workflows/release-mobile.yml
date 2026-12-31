@@ -39,6 +39,15 @@ jobs:
         with:
           git_token: ${{ secrets.GIT_TOKEN }}
 
+      - name: Configure git authentication for private dependencies
+        env:
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+        run: |
+          if [ -n "${GIT_TOKEN:-}" ]; then
+            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "https://git.rodydavis.dev/"
+            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "ssh://git@git.rodydavis.dev:2222/"
+          fi
+
       - name: Resolve Dependencies
         run: flutter pub get
 
@@ -51,6 +60,13 @@ jobs:
           dart test test/changelog_parser_test.dart
           dart test test/update_release_notes_test.dart
           flutter test
+
+      - name: Clean up git authentication
+        if: always()
+        run: |
+          for key in $(git config --global --name-only --get-regexp '^url\..*@git\.rodydavis\.dev/.*\.insteadOf$' 2>/dev/null || true); do
+            git config --global --unset-all "$key" || true
+          done
 
   # ==========================================
   # 1. Android Build & Google Play Pipeline
@@ -78,6 +94,15 @@ jobs:
         with:
           git_token: ${{ secrets.GIT_TOKEN }}
 
+      - name: Configure git authentication for private dependencies
+        env:
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+        run: |
+          if [ -n "${GIT_TOKEN:-}" ]; then
+            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "https://git.rodydavis.dev/"
+            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "ssh://git@git.rodydavis.dev:2222/"
+          fi
+
       - name: Resolve Dependencies
         run: flutter pub get
 
@@ -90,6 +115,7 @@ jobs:
           working_directory: .
           build_aab: 'true'
           build_apk: 'false'
+          build_args: --dart-define=TELEMETRY_APP_KEY=${{ secrets.TELEMETRY_APP_KEY }}
           keystore_base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           key_alias: ${{ secrets.ANDROID_KEY_ALIAS }}
           key_password: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -98,6 +124,13 @@ jobs:
           google_play_track: beta
           google_play_status: completed
           shorebird_token: ${{ secrets.SHOREBIRD_TOKEN }}
+
+      - name: Clean up git authentication
+        if: always()
+        run: |
+          for key in $(git config --global --name-only --get-regexp '^url\..*@git\.rodydavis\.dev/.*\.insteadOf$' 2>/dev/null || true); do
+            git config --global --unset-all "$key" || true
+          done
 
   # ==========================================
   # 2. iOS Build & TestFlight Pipeline
@@ -125,6 +158,15 @@ jobs:
         with:
           git_token: ${{ secrets.GIT_TOKEN }}
 
+      - name: Configure git authentication for private dependencies
+        env:
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+        run: |
+          if [ -n "${GIT_TOKEN:-}" ]; then
+            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "https://git.rodydavis.dev/"
+            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "ssh://git@git.rodydavis.dev:2222/"
+          fi
+
       - name: Resolve Dependencies
         run: flutter pub get
 
@@ -135,6 +177,7 @@ jobs:
         uses: https://git.rodydavis.dev/rodydavis/shared-actions/flutter-build-ios@main
         with:
           working_directory: .
+          build_args: --dart-define=TELEMETRY_APP_KEY=${{ secrets.TELEMETRY_APP_KEY }}
           certificate_base64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
           certificate_password: ${{ secrets.IOS_CERTIFICATE_PWD }}
           provisioning_profile_base64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
@@ -144,6 +187,13 @@ jobs:
           apple_id_username: ${{ secrets.AC_USERNAME }}
           apple_id_password: ${{ secrets.AC_PASSWORD }}
           shorebird_token: ${{ secrets.SHOREBIRD_TOKEN }}
+
+      - name: Clean up git authentication
+        if: always()
+        run: |
+          for key in $(git config --global --name-only --get-regexp '^url\..*@git\.rodydavis\.dev/.*\.insteadOf$' 2>/dev/null || true); do
+            git config --global --unset-all "$key" || true
+          done
 
   # ==========================================
   # 3. Publish Release Notes & Assets to Gitea
@@ -172,6 +222,15 @@ jobs:
         with:
           git_token: ${{ secrets.GIT_TOKEN }}
 
+      - name: Configure git authentication for private dependencies
+        env:
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+        run: |
+          if [ -n "${GIT_TOKEN:-}" ]; then
+            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "https://git.rodydavis.dev/"
+            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "ssh://git@git.rodydavis.dev:2222/"
+          fi
+
       - name: Resolve Dependencies
         run: flutter pub get
 
@@ -187,3 +246,10 @@ jobs:
           dart scripts/update_release_notes.dart \
             --tag "$REF_NAME" \
             --token "$GIT_TOKEN"
+
+      - name: Clean up git authentication
+        if: always()
+        run: |
+          for key in $(git config --global --name-only --get-regexp '^url\..*@git\.rodydavis\.dev/.*\.insteadOf$' 2>/dev/null || true); do
+            git config --global --unset-all "$key" || true
+          done

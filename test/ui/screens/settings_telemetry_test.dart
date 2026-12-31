@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_piano/l10n/app_localizations.dart';
+import 'package:flutter_piano/main.dart' show initPocketPianoObservability;
 import 'package:flutter_piano/src/flags/pocketpiano_flag.dart';
 import 'package:flutter_piano/src/services/settings.dart';
 import 'package:flutter_piano/ui/screens/settings.dart';
@@ -47,6 +48,11 @@ void main() {
       expect(find.text('Diagnostics & Privacy'), findsOneWidget);
       expect(find.text('Experimental Features'), findsOneWidget);
       expect(
+        find.byKey(const ValueKey('privacy_policy_link')),
+        findsOneWidget,
+      );
+      expect(find.text('Privacy Policy'), findsOneWidget);
+      expect(
         find.byKey(const ValueKey('telemetry_opt_out_switch')),
         findsOneWidget,
       );
@@ -63,6 +69,16 @@ void main() {
       expect(settings.enableTelemetry.value, isFalse);
       expect(obs.telemetry.enableTelemetry.value, isFalse);
       expect(prefs.getBool(ObservabilityPrefs.telemetryEnabledKey), isFalse);
+    },
+  );
+
+  test(
+    'initPocketPianoObservability returns null instead of throwing on corrupt storage',
+    () async {
+      final result = await initPocketPianoObservability(
+        initializer: () async => throw StateError('Corrupt telemetry archive'),
+      );
+      expect(result, isNull);
     },
   );
 }

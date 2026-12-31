@@ -3,6 +3,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:observability_flutter/observability_flutter.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
+import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../src/flags/pocketpiano_flag.dart';
 import '../../src/services/settings.dart';
@@ -28,16 +29,6 @@ class Home extends HookWidget {
       settingsService.splitKeyboard,
       () => settingsService.splitKeyboard.value,
     );
-    final chordRecognitionEnabled = observability?.flags.isEnabled(
-          PocketPianoFlag.chordRecognition,
-          fallback: true,
-        ) ??
-        true;
-    final splitKeyboardFlagEnabled = observability?.flags.isEnabled(
-          PocketPianoFlag.splitKeyboard,
-          fallback: true,
-        ) ??
-        true;
 
     final focusNode = useFocusNode();
     final octave = useOctave();
@@ -72,139 +63,154 @@ class Home extends HookWidget {
 
     final shadTheme = ShadTheme.of(context);
 
-    return LayoutBuilder(builder: (context, dimens) {
-      final canSplit = dimens.maxHeight > 600 && splitKeyboardFlagEnabled;
-      final showControls = dimens.maxWidth > 550;
-      final isLandscape =
-          dimens.maxWidth > dimens.maxHeight || dimens.minWidth > 500;
+    return SignalBuilder(
+      builder: (context) {
+        final chordRecognitionEnabled = observability?.flags.isEnabled(
+              PocketPianoFlag.chordRecognition,
+              fallback: true,
+            ) ??
+            true;
+        final splitKeyboardFlagEnabled = observability?.flags.isEnabled(
+              PocketPianoFlag.splitKeyboard,
+              fallback: true,
+            ) ??
+            true;
 
-      return Focus(
-        focusNode: focusNode,
-        autofocus: true,
-        onKeyEvent: onKeyEvent,
-        child: Scaffold(
-          appBar: AppBar(
-            title: Row(
-              children: [
-                Text(context.locale.title),
-                if (chordRecognitionEnabled &&
-                    isLandscape &&
-                    chord.chord.isNotEmpty) ...[
-                  const SizedBox(width: 12),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: shadTheme.colorScheme.accent,
-                      borderRadius: BorderRadius.circular(4),
+        return LayoutBuilder(builder: (context, dimens) {
+          final canSplit = dimens.maxHeight > 600 && splitKeyboardFlagEnabled;
+          final showControls = dimens.maxWidth > 550;
+          final isLandscape =
+              dimens.maxWidth > dimens.maxHeight || dimens.minWidth > 500;
+
+          return Focus(
+            focusNode: focusNode,
+            autofocus: true,
+            onKeyEvent: onKeyEvent,
+            child: Scaffold(
+              appBar: AppBar(
+                title: Row(
+                  children: [
+                    Text(context.locale.title),
+                    if (chordRecognitionEnabled &&
+                        isLandscape &&
+                        chord.chord.isNotEmpty) ...[
+                      const SizedBox(width: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: shadTheme.colorScheme.accent,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          chord.chord,
+                          style: shadTheme.textTheme.small.copyWith(
+                            color: shadTheme.colorScheme.accentForeground,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                actions: [
+                  if (showControls) ...[
+                    ShadIconButton(
+                      onPressed: () => octave.adjust(-1),
+                      icon: const Icon(LucideIcons.minus),
                     ),
-                    child: Text(
-                      chord.chord,
-                      style: shadTheme.textTheme.small.copyWith(
-                        color: shadTheme.colorScheme.accentForeground,
-                        fontWeight: FontWeight.bold,
+                    const SizedBox(width: 4),
+                    ShadIconButton.outline(
+                      onPressed: octave.reset,
+                      icon: Text(
+                        octave.offset.toString(),
                       ),
                     ),
+                    const SizedBox(width: 4),
+                    ShadIconButton(
+                      onPressed: () => octave.adjust(1),
+                      icon: const Icon(LucideIcons.plus),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Text('${context.locale.sustain}:'),
+                  ShadSwitch(
+                    value: sustain.value,
+                    onChanged: (value) {
+                      observability?.telemetry.recordInteraction(
+                        'home.sustain.toggle',
+                        attributes: {'enabled': value},
+                      );
+                      sustain.setSustain(value);
+                    },
+                  ),
+                  if (canSplit) ...[
+                    ShadIconButton.ghost(
+                      onPressed: () async {
+                        final next = !splitKeyboard;
+                        observability?.telemetry.recordInteraction(
+                          'home.split_keyboard.toggle',
+                          attributes: {'enabled': next},
+                        );
+                        settingsService.splitKeyboard.value = next;
+                      },
+                      icon: Icon(!splitKeyboard
+                          ? LucideIcons.layoutPanelTop
+                          : LucideIcons.maximize),
+                    ),
+                  ],
+                  ShadIconButton.ghost(
+                    onPressed: () {
+                      observability?.telemetry.recordInteraction(
+                        'home.settings.open',
+                      );
+                      context.push('/settings');
+                    },
+                    icon: const Icon(LucideIcons.settings),
                   ),
                 ],
-              ],
-            ),
-            actions: [
-              if (showControls) ...[
-                ShadIconButton(
-                  onPressed: () => octave.adjust(-1),
-                  icon: const Icon(LucideIcons.minus),
-                ),
-                const SizedBox(width: 4),
-                ShadIconButton.outline(
-                  onPressed: octave.reset,
-                  icon: Text(
-                    octave.offset.toString(),
+              ),
+              backgroundColor: ShadTheme.of(context).colorScheme.background,
+              body: Column(
+                children: [
+                  Expanded(
+                    child: Builder(builder: (context) {
+                      if (canSplit && splitKeyboard) {
+                        return Column(
+                          children: [
+                            Flexible(
+                              child: PianoView(
+                                octaves: nOctaves,
+                                onPlay: onPlay,
+                                onStop: onStop,
+                                settings: settingsService,
+                              ),
+                            ),
+                            Flexible(
+                              child: PianoView(
+                                octaves: nOctaves,
+                                onPlay: onPlay,
+                                onStop: onStop,
+                                settings: settingsService,
+                              ),
+                            ),
+                          ],
+                        );
+                      }
+                      return PianoView(
+                        octaves: nOctaves,
+                        onPlay: onPlay,
+                        onStop: onStop,
+                        settings: settingsService,
+                      );
+                    }),
                   ),
-                ),
-                const SizedBox(width: 4),
-                ShadIconButton(
-                  onPressed: () => octave.adjust(1),
-                  icon: const Icon(LucideIcons.plus),
-                ),
-                const SizedBox(width: 10),
-              ],
-              Text('${context.locale.sustain}:'),
-              ShadSwitch(
-                value: sustain.value,
-                onChanged: (value) {
-                  observability?.telemetry.recordInteraction(
-                    'home.sustain.toggle',
-                    attributes: {'enabled': value},
-                  );
-                  sustain.setSustain(value);
-                },
+                ],
               ),
-              if (canSplit) ...[
-                ShadIconButton.ghost(
-                  onPressed: () async {
-                    final next = !splitKeyboard;
-                    observability?.telemetry.recordInteraction(
-                      'home.split_keyboard.toggle',
-                      attributes: {'enabled': next},
-                    );
-                    settingsService.splitKeyboard.value = next;
-                  },
-                  icon: Icon(!splitKeyboard
-                      ? LucideIcons.layoutPanelTop
-                      : LucideIcons.maximize),
-                ),
-              ],
-              ShadIconButton.ghost(
-                onPressed: () {
-                  observability?.telemetry.recordInteraction(
-                    'home.settings.open',
-                  );
-                  context.push('/settings');
-                },
-                icon: const Icon(LucideIcons.settings),
-              ),
-            ],
-          ),
-          backgroundColor: ShadTheme.of(context).colorScheme.background,
-          body: Column(
-            children: [
-              Expanded(
-                child: Builder(builder: (context) {
-                  if (canSplit && splitKeyboard) {
-                    return Column(
-                      children: [
-                        Flexible(
-                          child: PianoView(
-                            octaves: nOctaves,
-                            onPlay: onPlay,
-                            onStop: onStop,
-                            settings: settingsService,
-                          ),
-                        ),
-                        Flexible(
-                          child: PianoView(
-                            octaves: nOctaves,
-                            onPlay: onPlay,
-                            onStop: onStop,
-                            settings: settingsService,
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-                  return PianoView(
-                    octaves: nOctaves,
-                    onPlay: onPlay,
-                    onStop: onStop,
-                    settings: settingsService,
-                  );
-                }),
-              ),
-            ],
-          ),
-        ),
-      );
-    });
+            ),
+          );
+        });
+      },
+    );
   }
 }

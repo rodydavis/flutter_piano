@@ -23,25 +23,47 @@ const String kPocketPianoTelemetryAppKey = String.fromEnvironment(
 
 final Logger _mainLog = Logger('pocketpiano.main');
 
+/// Initializes Pocket Piano observability with a safe no-op fallback so corrupt
+/// local storage never aborts `main()` before `runApp()`.
+Future<Observability?> initPocketPianoObservability({
+  @visibleForTesting Future<Observability> Function()? initializer,
+}) async {
+  try {
+    final obs = await (initializer != null
+        ? initializer()
+        : ObservabilityFlutter.init(
+            appSlug: 'pocketpiano',
+            appWriteKey: kPocketPianoTelemetryAppKey,
+            hubBaseUrl: kPocketPianoTelemetryBaseUrl,
+            appVersion: packageVersion,
+            flagDefaults: PocketPianoFlag.defaultMap,
+            enableMandatoryStream: false,
+            wireCrashHandlers: true,
+            wireLifecycleFlush: true,
+            sharedPreferences: getIt<SharedPreferences>(),
+          ));
+    obs.telemetry.bindFlags(obs.flags);
+    return obs;
+  } catch (error, stackTrace) {
+    _mainLog.warning(
+      'Observability initialization failed; continuing with no-op fallback',
+      error,
+      stackTrace,
+    );
+    return null;
+  }
+}
+
 void main() {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
       await configureDependencies();
 
-      final obs = await ObservabilityFlutter.init(
-        appSlug: 'pocketpiano',
-        appWriteKey: kPocketPianoTelemetryAppKey,
-        hubBaseUrl: kPocketPianoTelemetryBaseUrl,
-        appVersion: packageVersion,
-        flagDefaults: PocketPianoFlag.defaultMap,
-        enableMandatoryStream: false,
-        wireCrashHandlers: true,
-        wireLifecycleFlush: true,
-        sharedPreferences: getIt<SharedPreferences>(),
-      );
-      obs.telemetry.bindFlags(obs.flags);
-      getIt.registerSingleton<Observability>(obs);
+      final obs = await initPocketPianoObservability();
+      if (obs != null) {
+        getIt.registerSingleton<Observability>(obs);
+      }
 
       runApp(const ThePocketPiano());
     },

@@ -26,6 +26,7 @@ dependencies:
     path: ../telemetry/packages/dart/observability_flutter
   recase: ^4.1.0
   shared_preferences: ^2.3.2
+  signals_flutter: ^7.0.0
   intl: any
   country_flags: ^3.0.0
   shadcn_ui: ^0.53.5

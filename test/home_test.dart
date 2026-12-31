@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_piano/src/flags/pocketpiano_flag.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_piano/src/services/player.dart';
 import 'package:flutter_piano/src/services/settings.dart';
@@ -6,7 +9,10 @@ import 'package:flutter_piano/src/services/injection.dart';
 import 'package:flutter_piano/ui/screens/app.dart';
 import 'package:flutter_piano/ui/widgets/piano_view.dart';
 import 'package:flutter_piano/src/version.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:observability_flutter/observability_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MockPlayerService extends Mock implements PlayerService {}
@@ -33,7 +39,8 @@ void main() {
 
     settingsService = SettingsService(mockSharedPreferences);
     
-    getIt.reset();
+    await getIt.reset();
+    addTearDown(getIt.reset);
     getIt.registerSingleton<PlayerService>(mockPlayerService);
     getIt.registerSingleton<SettingsService>(settingsService);
     getIt.registerSingleton<SharedPreferences>(mockSharedPreferences);
@@ -54,5 +61,74 @@ void main() {
     expect(find.byWidgetPredicate((w) => w.runtimeType.toString() == 'Home'), findsOneWidget);
     expect(find.byType(Scaffold), findsOneWidget);
     expect(find.byType(PianoView), findsWidgets);
+  });
+
+  testWidgets('Home reacts to OFREP flag updates without restart', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final reactiveSettings = SettingsService(prefs);
+    var splitFlagValue = true;
+
+    final obs = await ObservabilityFlutter.init(
+      appSlug: 'pocketpiano',
+      appWriteKey: 'pk_pocketpiano_test',
+      appVersion: packageVersion,
+      flagDefaults: PocketPianoFlag.defaultMap,
+      sharedPreferences: prefs,
+      httpClient: MockClient((request) async {
+        if (request.url.path.endsWith('/ofrep/v1/evaluate/flags')) {
+          return http.Response(
+            jsonEncode({
+              'flags': [
+                {
+                  'key': PocketPianoFlag.splitKeyboard,
+                  'value': splitFlagValue,
+                  'reason': 'TARGETING_MATCH',
+                  'metadata': {
+                    'valueType': 'BOOL',
+                    'fallback': true,
+                    'killSwitch': !splitFlagValue,
+                    'experimentalEligible': false,
+                    'source': splitFlagValue ? 'git_base' : 'kill_switch',
+                  },
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+      telemetryStorage: MemoryTelemetryStorage(),
+      logStore: MemoryRotatingLogStore(),
+      wireCrashHandlers: false,
+      wireLifecycleFlush: false,
+      refreshFlagsOnInit: false,
+      periodicFlushInterval: Duration.zero,
+    );
+    addTearDown(obs.dispose);
+
+    await getIt.reset();
+    addTearDown(getIt.reset);
+    getIt.registerSingleton<PlayerService>(mockPlayerService);
+    getIt.registerSingleton<SettingsService>(reactiveSettings);
+    getIt.registerSingleton<SharedPreferences>(prefs);
+    getIt.registerSingleton<Observability>(obs);
+
+    await tester.binding.setSurfaceSize(const Size(1024, 768));
+    await tester.pumpWidget(const ThePocketPiano());
+    await tester.pumpAndSettle();
+
+    // Initially splitKeyboard flag is true and viewport height > 600 -> 2 PianoViews.
+    expect(find.byType(PianoView), findsNWidgets(2));
+
+    // Remote OFREP refresh turns split_keyboard off -> Home rebuilds reactively to 1 PianoView.
+    splitFlagValue = false;
+    await obs.flags.refresh(applyImmediately: true);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PianoView), findsOneWidget);
   });
 }

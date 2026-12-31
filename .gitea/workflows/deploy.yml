@@ -32,6 +32,15 @@ jobs:
           version: 4ebf37fe7df0a130ba5bee17315b98f905c10b34
           git_token: ${{ secrets.GIT_TOKEN }}
 
+      - name: Configure git authentication for private dependencies
+        env:
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
+        run: |
+          if [ -n "${GIT_TOKEN:-}" ]; then
+            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "https://git.rodydavis.dev/"
+            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "ssh://git@git.rodydavis.dev:2222/"
+          fi
+
       - name: Install dependencies
         run: flutter pub upgrade lucide_icons_flutter && flutter pub get
 
@@ -39,10 +48,17 @@ jobs:
         run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Build Web
-        run: flutter build web --base-href /web/ --wasm
+        run: flutter build web --base-href /web/ --wasm --dart-define=TELEMETRY_APP_KEY=${{ secrets.TELEMETRY_APP_KEY }}
 
       - name: Build CLI Server
         run: dart build cli -o build/server
+
+      - name: Clean up git authentication
+        if: always()
+        run: |
+          for key in $(git config --global --name-only --get-regexp '^url\..*@git\.rodydavis\.dev/.*\.insteadOf$' 2>/dev/null || true); do
+            git config --global --unset-all "$key" || true
+          done
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -68,3 +84,5 @@ jobs:
         uses: https://git.rodydavis.dev/rodydavis/shared-actions/truenas-deploy@main
         with:
           ssh_key: ${{ secrets.TRUENAS_SSH_KEY }}
+          env_file_content: |
+            TELEMETRY_SERVER_KEY=${{ secrets.TELEMETRY_SERVER_KEY }}

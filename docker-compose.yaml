@@ -5,6 +5,8 @@ services:
     image: git.rodydavis.dev/rodydavis/pocketpiano.app:latest
     container_name: pocket-piano-web
     restart: unless-stopped
+    environment:
+      - TELEMETRY_SERVER_KEY=${TELEMETRY_SERVER_KEY:-}
     networks:
       - apps-net
     labels:

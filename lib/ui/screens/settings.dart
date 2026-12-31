@@ -244,6 +244,13 @@ class SettingsScreen extends HookWidget {
                     ),
                   ],
                 ),
+              const SizedBox(height: 12),
+              const _LinkItem(
+                key: ValueKey('privacy_policy_link'),
+                label: 'Privacy Policy',
+                icon: LucideIcons.shieldCheck,
+                url: 'https://pocketpiano.app/privacy-policy',
+              ),
               const SizedBox(height: 24),
 
               // Experimental Features Section
@@ -460,6 +467,7 @@ class _LinkItem extends StatelessWidget {
   final String url;
 
   const _LinkItem({
+    super.key,
     required this.label,
     required this.icon,
     required this.url,
@@ -471,6 +479,10 @@ class _LinkItem extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8.0),
       child: ShadButton.outline(
         onPressed: () async {
+          ObservabilityFlutter.instance?.telemetry.recordInteraction(
+            'settings.link.open',
+            attributes: {'label': label},
+          );
           final uri = Uri.parse(url);
           if (await canLaunchUrl(uri)) {
             await launchUrl(uri, mode: LaunchMode.externalApplication);
