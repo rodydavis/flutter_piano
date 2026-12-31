@@ -33,12 +33,18 @@ jobs:
           git_token: ${{ secrets.GIT_TOKEN }}
 
       - name: Configure git authentication for private dependencies
+        shell: bash
         env:
           GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
         run: |
           if [ -n "${GIT_TOKEN:-}" ]; then
-            git config --global "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "https://git.rodydavis.dev/"
-            git config --global --add "url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf" "ssh://git@git.rodydavis.dev:2222/"
+            {
+              echo "GIT_CONFIG_COUNT=2"
+              echo "GIT_CONFIG_KEY_0=url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf"
+              echo "GIT_CONFIG_VALUE_0=https://git.rodydavis.dev/"
+              echo "GIT_CONFIG_KEY_1=url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf"
+              echo "GIT_CONFIG_VALUE_1=ssh://git@git.rodydavis.dev:2222/"
+            } >> "$GITHUB_ENV"
           fi
 
       - name: Install dependencies
@@ -53,12 +59,20 @@ jobs:
       - name: Build CLI Server
         run: dart build cli -o build/server
 
-      - name: Clean up git authentication
-        if: always()
+      - name: Configure git authentication for private dependencies
+        shell: bash
+        env:
+          GIT_TOKEN: ${{ secrets.GIT_TOKEN }}
         run: |
-          for key in $(git config --global --name-only --get-regexp '^url\..*@git\.rodydavis\.dev/.*\.insteadOf$' 2>/dev/null || true); do
-            git config --global --unset-all "$key" || true
-          done
+          if [ -n "${GIT_TOKEN:-}" ]; then
+            {
+              echo "GIT_CONFIG_COUNT=2"
+              echo "GIT_CONFIG_KEY_0=url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf"
+              echo "GIT_CONFIG_VALUE_0=https://git.rodydavis.dev/"
+              echo "GIT_CONFIG_KEY_1=url.https://git:${GIT_TOKEN}@git.rodydavis.dev/.insteadOf"
+              echo "GIT_CONFIG_VALUE_1=ssh://git@git.rodydavis.dev:2222/"
+            } >> "$GITHUB_ENV"
+          fi
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
