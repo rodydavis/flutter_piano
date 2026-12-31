@@ -1,5 +1,9 @@
 ## 2026.12.31
 
+- **piano,ui,ci**: Fixed the top bar title clipping controls on smaller phones with a compact layout and smooth scrolling title.
+- **piano,ui,ci**: Improved piano key responsiveness with instant touch playback, smoother multi-touch chords, and sliding across keys (glissando) when scroll is disabled.
+- **piano,ui,ci**: Fixed the sustain pedal toggle so sustained notes hold and release naturally without cutting off held keys.
+- **piano,ui,ci**: Reduced audio latency on mobile and web.
 - **telemetry**: Added a Diagnostics & Privacy toggle in Settings so you can turn anonymous crash reports and diagnostics off at any time (and clear any unsent reports immediately)
 - **telemetry**: Added an Experimental Features section in Settings with optional beta invite code support
 - **telemetry**: Updated the Privacy Policy and Apple privacy manifest to clearly describe opt-out anonymous diagnostics and confirm all audio synthesis stays on your device
