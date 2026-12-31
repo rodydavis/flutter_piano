@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:country_flags/country_flags.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_piano/l10n/app_localizations.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +12,8 @@ import 'package:recase/recase.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../main.dart' show kPocketPianoTelemetryAppKey;
+import '../../src/services/piano_analytics.dart';
 import '../../src/services/settings.dart';
 import '../../src/models/settings_models.dart';
 import '../../src/version.dart';
@@ -20,10 +25,16 @@ class SettingsScreen extends HookWidget {
     super.key,
     required this.settings,
     this.observability,
+    this.refreshFlagsOnExperimentalToggle = false,
   });
 
   final SettingsService settings;
   final Observability? observability;
+
+  /// Forces an immediate OFREP flag refresh (sending `experimental_opt_ins`)
+  /// when toggling experimental features, even when `TELEMETRY_APP_KEY` is
+  /// empty (useful in tests with a mock HTTP client).
+  final bool refreshFlagsOnExperimentalToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +59,23 @@ class SettingsScreen extends HookWidget {
       () => settings.enableTelemetry.value,
     );
 
+    final telemetry = observability?.telemetry;
+    final shouldRefreshExperimentalFlags = refreshFlagsOnExperimentalToggle ||
+        kPocketPianoTelemetryAppKey.isNotEmpty;
+
+    useEffect(() {
+      if (!kIsWeb && !kIsWasm && telemetry != null) {
+        PianoAnalytics.trackUpgradePrompt(
+          UpsellStage.shown,
+          triggerFeature: 'web_companion',
+          planTier: 'free',
+          screen: 'settings',
+          telemetry: telemetry,
+        );
+      }
+      return null;
+    }, [telemetry]);
+
     final shadTheme = ShadTheme.of(context);
 
     return Scaffold(
@@ -57,7 +85,13 @@ class SettingsScreen extends HookWidget {
         elevation: 0,
         leading: ShadButton.ghost(
           child: const Icon(LucideIcons.arrowLeft),
-          onPressed: () => context.pop(),
+          onPressed: () {
+            telemetry?.recordInteraction(
+              'settings.back.tap',
+              inputMethod: InputMethod.touch,
+            );
+            context.pop();
+          },
         ),
         title: Text(
           context.locale.settings,
@@ -76,19 +110,58 @@ class SettingsScreen extends HookWidget {
                 label: context.locale.themeBrightnessSystem,
                 icon: LucideIcons.sunMoon,
                 isSelected: themeMode == ThemeMode.system,
-                onPressed: () => settings.themeMode.value = ThemeMode.system,
+                onPressed: () {
+                  settings.themeMode.value = ThemeMode.system;
+                  telemetry?.recordInteraction(
+                    'settings.theme_mode.select',
+                    inputMethod: InputMethod.touch,
+                    attributes: {'mode': ThemeMode.system.name},
+                  );
+                  telemetry?.trackFeature(
+                    'theme_mode',
+                    category: 'appearance',
+                    screen: 'settings',
+                    properties: {'mode': ThemeMode.system.name},
+                  );
+                },
               ),
               _ThemeItem(
                 label: context.locale.themeBrightnessLight,
                 icon: LucideIcons.sun,
                 isSelected: themeMode == ThemeMode.light,
-                onPressed: () => settings.themeMode.value = ThemeMode.light,
+                onPressed: () {
+                  settings.themeMode.value = ThemeMode.light;
+                  telemetry?.recordInteraction(
+                    'settings.theme_mode.select',
+                    inputMethod: InputMethod.touch,
+                    attributes: {'mode': ThemeMode.light.name},
+                  );
+                  telemetry?.trackFeature(
+                    'theme_mode',
+                    category: 'appearance',
+                    screen: 'settings',
+                    properties: {'mode': ThemeMode.light.name},
+                  );
+                },
               ),
               _ThemeItem(
                 label: context.locale.themeBrightnessDark,
                 icon: LucideIcons.moon,
                 isSelected: themeMode == ThemeMode.dark,
-                onPressed: () => settings.themeMode.value = ThemeMode.dark,
+                onPressed: () {
+                  settings.themeMode.value = ThemeMode.dark;
+                  telemetry?.recordInteraction(
+                    'settings.theme_mode.select',
+                    inputMethod: InputMethod.touch,
+                    attributes: {'mode': ThemeMode.dark.name},
+                  );
+                  telemetry?.trackFeature(
+                    'theme_mode',
+                    category: 'appearance',
+                    screen: 'settings',
+                    properties: {'mode': ThemeMode.dark.name},
+                  );
+                },
               ),
               const SizedBox(height: 24),
 
@@ -96,7 +169,18 @@ class SettingsScreen extends HookWidget {
               _SectionHeader(title: context.locale.themeColor),
               ColorPicker(
                 color: themeColor,
-                onColorChanged: (value) => settings.themeColor.value = value,
+                onColorChanged: (value) {
+                  settings.themeColor.value = value;
+                  telemetry?.recordInteraction(
+                    'settings.theme_color.select',
+                    inputMethod: InputMethod.touch,
+                  );
+                  telemetry?.trackFeature(
+                    'theme_color',
+                    category: 'appearance',
+                    screen: 'settings',
+                  );
+                },
                 label: context.locale.themeColor,
               ),
               const SizedBox(height: 24),
@@ -109,14 +193,28 @@ class SettingsScreen extends HookWidget {
                 initialValue: keyWidth,
                 min: 50,
                 max: 200,
-                onChanged: (value) => settings.keyWidth.value = value,
+                onChanged: (value) {
+                  settings.keyWidth.value = value;
+                  telemetry?.recordDebouncedInteraction(
+                    'settings.key_width.change',
+                    inputMethod: InputMethod.touch,
+                    attributes: {'bucket': '${(value ~/ 25) * 25}'},
+                  );
+                },
               ),
               const SizedBox(height: 8),
               _SettingRow(
                 label: context.locale.invertKeys,
                 child: ShadSwitch(
                   value: invertKeys,
-                  onChanged: (value) => settings.invertKeys.value = value,
+                  onChanged: (value) {
+                    settings.invertKeys.value = value;
+                    telemetry?.recordInteraction(
+                      'settings.invert_keys.toggle',
+                      inputMethod: InputMethod.touch,
+                      attributes: {'enabled': value},
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 24),
@@ -128,7 +226,20 @@ class SettingsScreen extends HookWidget {
                 child: ShadSelect<PitchLabels>(
                   initialValue: keyLabel,
                   onChanged: (value) {
-                    if (value != null) settings.keyLabels.value = value;
+                    if (value != null) {
+                      settings.keyLabels.value = value;
+                      telemetry?.recordInteraction(
+                        'settings.key_labels.select',
+                        inputMethod: InputMethod.menu,
+                        attributes: {'style': value.name},
+                      );
+                      telemetry?.trackFeature(
+                        'key_labels',
+                        category: 'keyboard',
+                        screen: 'settings',
+                        properties: {'style': value.name},
+                      );
+                    }
                   },
                   options: [
                     for (final item in PitchLabels.values)
@@ -146,7 +257,14 @@ class SettingsScreen extends HookWidget {
                 label: context.locale.hapticFeedback,
                 child: ShadSwitch(
                   value: haptics,
-                  onChanged: (value) => settings.haptics.value = value,
+                  onChanged: (value) {
+                    settings.haptics.value = value;
+                    telemetry?.recordInteraction(
+                      'settings.haptics.toggle',
+                      inputMethod: InputMethod.touch,
+                      attributes: {'enabled': value},
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 8),
@@ -154,7 +272,14 @@ class SettingsScreen extends HookWidget {
                 label: context.locale.disableScroll,
                 child: ShadSwitch(
                   value: disableScroll,
-                  onChanged: (value) => settings.disableScroll.value = value,
+                  onChanged: (value) {
+                    settings.disableScroll.value = value;
+                    telemetry?.recordInteraction(
+                      'settings.disable_scroll.toggle',
+                      inputMethod: InputMethod.touch,
+                      attributes: {'enabled': value},
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 24),
@@ -170,7 +295,20 @@ class SettingsScreen extends HookWidget {
                       onPressed:
                           currentLocale?.languageCode == locale.languageCode
                               ? null
-                              : () => settings.locale.value = locale,
+                              : () {
+                                  settings.locale.value = locale;
+                                  telemetry?.recordInteraction(
+                                    'settings.locale.select',
+                                    inputMethod: InputMethod.touch,
+                                    attributes: {'locale': locale.languageCode},
+                                  );
+                                  telemetry?.trackFeature(
+                                    'locale_select',
+                                    category: 'localization',
+                                    screen: 'settings',
+                                    properties: {'locale': locale.languageCode},
+                                  );
+                                },
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -185,7 +323,14 @@ class SettingsScreen extends HookWidget {
               if (currentLocale != null) ...[
                 const SizedBox(height: 12),
                 ShadButton.ghost(
-                  onPressed: () => settings.locale.value = null,
+                  onPressed: () {
+                    settings.locale.value = null;
+                    telemetry?.recordInteraction(
+                      'settings.locale.reset',
+                      inputMethod: InputMethod.touch,
+                      isUndo: true,
+                    );
+                  },
                   child: Text(context.locale.resetToDefault),
                 ),
               ],
@@ -197,6 +342,28 @@ class SettingsScreen extends HookWidget {
                 TelemetryPrivacySection(
                   telemetry: observability!.telemetry,
                   logging: observability!.logging,
+                  onExportLogs: (sanitizedLogs) async {
+                    await PianoAnalytics.runExportOrShare(
+                      workflowStep: 'diagnostics_logs_export',
+                      channel: 'clipboard',
+                      contentType: 'sanitized_logs',
+                      screen: 'settings',
+                      telemetry: observability!.telemetry,
+                      action: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: sanitizedLogs),
+                        );
+                        return true;
+                      },
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                        const SnackBar(
+                          content: Text('Sanitized logs copied'),
+                        ),
+                      );
+                    }
+                  },
                   showDeviceId: true,
                   tileBuilder: (context, data) => Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4.0),
@@ -274,7 +441,12 @@ class SettingsScreen extends HookWidget {
                             ShadSwitch(
                               key: ValueKey('experimental_flag_${entry.key}'),
                               value: entry.isEnabled,
-                              onChanged: onChanged,
+                              onChanged: (value) {
+                                onChanged(value);
+                                if (shouldRefreshExperimentalFlags) {
+                                  unawaited(observability!.flags.refresh());
+                                }
+                              },
                             ),
                           ],
                         ),
@@ -373,9 +545,37 @@ class SettingsScreen extends HookWidget {
                       const SizedBox(height: 24),
                       ShadButton.secondary(
                         onPressed: () async {
-                          final url = Uri.parse('https://pocketpiano.app');
-                          if (await canLaunchUrl(url)) {
-                            await launchUrl(url);
+                          PianoAnalytics.trackUpgradePrompt(
+                            UpsellStage.clicked,
+                            triggerFeature: 'web_companion',
+                            planTier: 'free',
+                            screen: 'settings',
+                            telemetry: telemetry,
+                          );
+                          Future<bool> openWeb() async {
+                            final url = Uri.parse('https://pocketpiano.app');
+                            if (await canLaunchUrl(url)) {
+                              return launchUrl(url);
+                            }
+                            return false;
+                          }
+
+                          final launched = telemetry != null
+                              ? await telemetry.traceAction(
+                                  'settings.web_version.open',
+                                  openWeb,
+                                  category: 'navigation',
+                                  screen: 'settings',
+                                )
+                              : await openWeb();
+                          if (launched) {
+                            PianoAnalytics.trackUpgradePrompt(
+                              UpsellStage.converted,
+                              triggerFeature: 'web_companion',
+                              planTier: 'free',
+                              screen: 'settings',
+                              telemetry: telemetry,
+                            );
                           }
                         },
                         child: Text(context.locale.webVersion),
@@ -384,6 +584,10 @@ class SettingsScreen extends HookWidget {
                     const SizedBox(height: 12),
                     ShadButton.outline(
                       onPressed: () {
+                        telemetry?.recordInteraction(
+                          'settings.licenses.open',
+                          inputMethod: InputMethod.touch,
+                        );
                         showLicensePage(
                           context: context,
                           applicationName: context.locale.title,
@@ -481,12 +685,21 @@ class _LinkItem extends StatelessWidget {
         onPressed: () async {
           ObservabilityFlutter.instance?.telemetry.recordInteraction(
             'settings.link.open',
+            inputMethod: InputMethod.touch,
             attributes: {'label': label},
           );
-          final uri = Uri.parse(url);
-          if (await canLaunchUrl(uri)) {
-            await launchUrl(uri, mode: LaunchMode.externalApplication);
-          }
+          await ObservabilityFlutter.traceAction(
+            'settings.external_link.open',
+            () async {
+              final uri = Uri.parse(url);
+              if (await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            },
+            category: 'navigation',
+            screen: 'settings',
+            properties: {'label': label},
+          );
         },
         mainAxisAlignment: MainAxisAlignment.start,
         child: Row(

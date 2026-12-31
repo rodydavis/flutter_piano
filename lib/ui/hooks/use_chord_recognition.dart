@@ -3,12 +3,14 @@ import '../../src/services/chord_engine.dart';
 
 class ChordState {
   final String chord;
+  final int activeNoteCount;
   final void Function(int midi) onNoteOn;
   final void Function(int midi) onNoteOff;
   final void Function() clear;
 
   ChordState({
     required this.chord,
+    required this.activeNoteCount,
     required this.onNoteOn,
     required this.onNoteOff,
     required this.clear,
@@ -41,6 +43,7 @@ ChordState useChordRecognition() {
 
   return ChordState(
     chord: chord,
+    activeNoteCount: activeNotes.value.length,
     onNoteOn: onNoteOn,
     onNoteOff: onNoteOff,
     clear: clear,

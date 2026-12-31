@@ -6,6 +6,7 @@ import 'package:dart_melty_soundfont/audio_renderer_ex.dart';
 import 'package:dart_melty_soundfont/array_int16.dart';
 
 import 'audio/pcm_audio_player.dart';
+import 'piano_analytics.dart';
 
 @lazySingleton
 class PlayerService {
@@ -18,14 +19,16 @@ class PlayerService {
   }
 
   Future<void> _init() async {
-    _audioPlayer = PcmAudioPlayer();
-    await _audioPlayer.setup(sampleRate: 44100, channelCount: 1);
-    _audioPlayer.setFeedCallback(_onFeed);
+    await PianoAnalytics.traceSoundfontLoad(() async {
+      _audioPlayer = PcmAudioPlayer();
+      await _audioPlayer.setup(sampleRate: 44100, channelCount: 1);
+      _audioPlayer.setFeedCallback(_onFeed);
 
-    ByteData bytes = await rootBundle.load('assets/sounds/Piano.sf2');
-    _synth = Synthesizer.loadByteData(bytes, SynthesizerSettings());
+      ByteData bytes = await rootBundle.load('assets/sounds/Piano.sf2');
+      _synth = Synthesizer.loadByteData(bytes, SynthesizerSettings());
 
-    _isInitialized = true;
+      _isInitialized = true;
+    });
   }
 
   void _onFeed(int framesToRender) async {

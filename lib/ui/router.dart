@@ -8,7 +8,7 @@ import '../src/services/settings.dart';
 
 final router = GoRouter(
   initialLocation: '/',
-  observers: [ObservabilityNavigatorObserver()],
+  observers: [ObservabilityRouteObserver()],
   routes: [
     GoRoute(
       path: '/',

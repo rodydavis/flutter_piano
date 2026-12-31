@@ -21,12 +21,12 @@ dependencies:
   observability_core:
     git:
       url: https://git.rodydavis.dev/rodydavis/telemetry.git
-      ref: abbe9397e900d97967d1968694bc482b73714056 # dart-observability-v0.1.0
+      ref: 2417c532edf8e9ad6dd191325ea426fd56cb51f3 # dart-observability-v0.3.0
       path: packages/dart/observability_core
   observability_flutter:
     git:
       url: https://git.rodydavis.dev/rodydavis/telemetry.git
-      ref: abbe9397e900d97967d1968694bc482b73714056 # dart-observability-v0.1.0
+      ref: 2417c532edf8e9ad6dd191325ea426fd56cb51f3 # dart-observability-v0.3.0
       path: packages/dart/observability_flutter
   recase: ^4.1.0
   shared_preferences: ^2.3.2

@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:observability_flutter/observability_flutter.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../src/flags/pocketpiano_flag.dart';
+import '../../src/services/piano_analytics.dart';
 import '../../src/services/settings.dart';
 import '../../src/services/injection.dart';
 import '../widgets/locale.dart';
@@ -25,10 +30,22 @@ class Home extends HookWidget {
     final settingsService = getIt<SettingsService>();
     final observability =
         getIt.isRegistered<Observability>() ? getIt<Observability>() : null;
+    final prefs = getIt.isRegistered<SharedPreferences>()
+        ? getIt<SharedPreferences>()
+        : null;
     final splitKeyboard = useListenableSelector(
       settingsService.splitKeyboard,
       () => settingsService.splitKeyboard.value,
     );
+
+    final sessionTracker = useMemoized(
+      () => PianoSessionTracker(
+        telemetry: observability?.telemetry,
+        prefs: prefs,
+      ),
+      [observability, prefs],
+    );
+    useEffect(() => sessionTracker.dispose, [sessionTracker]);
 
     final focusNode = useFocusNode();
     final octave = useOctave();
@@ -37,13 +54,34 @@ class Home extends HookWidget {
     final player = usePlayer(sustain: sustain.value);
     final chord = useChordRecognition();
 
+    final onKeyboardNoteOn = useCallback((int midi) {
+      chord.onNoteOn(midi);
+      sessionTracker.onNotePlayed(
+        midi: midi,
+        inputMethod: InputMethod.keyboard,
+      );
+    }, [chord, sessionTracker]);
+
     final onKeyEvent = usePianoKeyboard(
       octave: octave,
       velocity: velocity,
       sustain: sustain,
       player: player,
-      onNoteOn: chord.onNoteOn,
+      onNoteOn: onKeyboardNoteOn,
       onNoteOff: chord.onNoteOff,
+      onOctaveAdjust: (delta) => sessionTracker.onOctaveAdjusted(
+        delta: delta,
+        newOffset: octave.offset + delta,
+        inputMethod: InputMethod.keyboard,
+      ),
+      onVelocityAdjust: (delta) => sessionTracker.onVelocityAdjusted(
+        delta: delta,
+        inputMethod: InputMethod.keyboard,
+      ),
+      onSustainChange: (enabled) => sessionTracker.onSustainChanged(
+        enabled,
+        inputMethod: InputMethod.keyboard,
+      ),
     );
 
     const nOctaves = 7;
@@ -53,8 +91,12 @@ class Home extends HookWidget {
         focusNode.requestFocus();
       }
       chord.onNoteOn(midi);
+      sessionTracker.onNotePlayed(
+        midi: midi,
+        inputMethod: InputMethod.touch,
+      );
       player.play(midi);
-    }, [chord, player, focusNode]);
+    }, [chord, player, focusNode, sessionTracker]);
 
     final onStop = useCallback((int midi) {
       chord.onNoteOff(midi);
@@ -76,6 +118,15 @@ class Home extends HookWidget {
             ) ??
             true;
 
+        if (chordRecognitionEnabled &&
+            chord.activeNoteCount >= 2 &&
+            chord.chord.isNotEmpty) {
+          sessionTracker.onChordRecognized(
+            chord: chord.chord,
+            activeNoteCount: chord.activeNoteCount,
+          );
+        }
+
         return LayoutBuilder(builder: (context, dimens) {
           final canSplit = dimens.maxHeight > 600 && splitKeyboardFlagEnabled;
           final showControls = dimens.maxWidth > 550;
@@ -95,18 +146,39 @@ class Home extends HookWidget {
                         isLandscape &&
                         chord.chord.isNotEmpty) ...[
                       const SizedBox(width: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: shadTheme.colorScheme.accent,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          chord.chord,
-                          style: shadTheme.textTheme.small.copyWith(
-                            color: shadTheme.colorScheme.accentForeground,
-                            fontWeight: FontWeight.bold,
+                      GestureDetector(
+                        key: const ValueKey('home_chord_badge'),
+                        onTap: () {
+                          final label = chord.chord;
+                          unawaited(
+                            PianoAnalytics.runExportOrShare(
+                              workflowStep: 'chord_copy',
+                              channel: 'clipboard',
+                              contentType: 'chord_name',
+                              screen: 'home',
+                              telemetry: observability?.telemetry,
+                              action: () async {
+                                await Clipboard.setData(
+                                  ClipboardData(text: label),
+                                );
+                                return true;
+                              },
+                            ),
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: shadTheme.colorScheme.accent,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            chord.chord,
+                            style: shadTheme.textTheme.small.copyWith(
+                              color: shadTheme.colorScheme.accentForeground,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ),
@@ -116,19 +188,42 @@ class Home extends HookWidget {
                 actions: [
                   if (showControls) ...[
                     ShadIconButton(
-                      onPressed: () => octave.adjust(-1),
+                      onPressed: () {
+                        final next = (octave.offset - 1).clamp(-5, 5);
+                        octave.adjust(-1);
+                        sessionTracker.onOctaveAdjusted(
+                          delta: -1,
+                          newOffset: next,
+                          inputMethod: InputMethod.touch,
+                        );
+                      },
                       icon: const Icon(LucideIcons.minus),
                     ),
                     const SizedBox(width: 4),
                     ShadIconButton.outline(
-                      onPressed: octave.reset,
+                      onPressed: () {
+                        final previous = octave.offset;
+                        octave.reset();
+                        sessionTracker.onOctaveReset(
+                          previousOffset: previous,
+                          inputMethod: InputMethod.touch,
+                        );
+                      },
                       icon: Text(
                         octave.offset.toString(),
                       ),
                     ),
                     const SizedBox(width: 4),
                     ShadIconButton(
-                      onPressed: () => octave.adjust(1),
+                      onPressed: () {
+                        final next = (octave.offset + 1).clamp(-5, 5);
+                        octave.adjust(1);
+                        sessionTracker.onOctaveAdjusted(
+                          delta: 1,
+                          newOffset: next,
+                          inputMethod: InputMethod.touch,
+                        );
+                      },
                       icon: const Icon(LucideIcons.plus),
                     ),
                     const SizedBox(width: 10),
@@ -137,9 +232,9 @@ class Home extends HookWidget {
                   ShadSwitch(
                     value: sustain.value,
                     onChanged: (value) {
-                      observability?.telemetry.recordInteraction(
-                        'home.sustain.toggle',
-                        attributes: {'enabled': value},
+                      sessionTracker.onSustainChanged(
+                        value,
+                        inputMethod: InputMethod.touch,
                       );
                       sustain.setSustain(value);
                     },
@@ -148,10 +243,7 @@ class Home extends HookWidget {
                     ShadIconButton.ghost(
                       onPressed: () async {
                         final next = !splitKeyboard;
-                        observability?.telemetry.recordInteraction(
-                          'home.split_keyboard.toggle',
-                          attributes: {'enabled': next},
-                        );
+                        sessionTracker.onSplitKeyboardToggled(next);
                         settingsService.splitKeyboard.value = next;
                       },
                       icon: Icon(!splitKeyboard
@@ -163,6 +255,7 @@ class Home extends HookWidget {
                     onPressed: () {
                       observability?.telemetry.recordInteraction(
                         'home.settings.open',
+                        inputMethod: InputMethod.touch,
                       );
                       context.push('/settings');
                     },

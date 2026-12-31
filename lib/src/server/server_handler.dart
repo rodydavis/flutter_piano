@@ -85,6 +85,25 @@ Handler createPocketPianoRouter({
     return Response.found(_linkStatus);
   });
 
+  router.get('/js/web-beacon.iife.js', (Request request) async {
+    final candidates = [
+      File('$webBuildPath/js/web-beacon.iife.js'),
+      File('web/js/web-beacon.iife.js'),
+    ];
+    for (final file in candidates) {
+      if (await file.exists()) {
+        return Response.ok(
+          await file.readAsString(),
+          headers: {
+            'content-type': 'application/javascript; charset=utf-8',
+            'cache-control': 'public, max-age=3600',
+          },
+        );
+      }
+    }
+    return Response.notFound('Beacon not found');
+  });
+
   // Markdown content routes.
   router.get('/<name>', (Request request, String name) async {
     final file = File('$contentPath/$name.md');

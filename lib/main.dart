@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'src/flags/pocketpiano_flag.dart';
 import 'src/services/injection.dart';
+import 'src/services/settings.dart';
 import 'src/version.dart';
 import 'ui/screens/app.dart';
 
@@ -26,6 +27,7 @@ final Logger _mainLog = Logger('pocketpiano.main');
 /// Initializes Pocket Piano observability with a safe no-op fallback so corrupt
 /// local storage never aborts `main()` before `runApp()`.
 Future<Observability?> initPocketPianoObservability({
+  DateTime? processStartedAt,
   @visibleForTesting Future<Observability> Function()? initializer,
 }) async {
   try {
@@ -40,8 +42,17 @@ Future<Observability?> initPocketPianoObservability({
             enableMandatoryStream: false,
             wireCrashHandlers: true,
             wireLifecycleFlush: true,
+            captureEnvironmentSnapshot: true,
+            captureColdStart: true,
+            captureFrameJank: true,
+            processStartedAt: processStartedAt,
+            themeModeProvider: () => getIt.isRegistered<SettingsService>()
+                ? getIt<SettingsService>().themeMode.value
+                : ThemeMode.system,
+            entitlementTier: EntitlementTier.free,
             sharedPreferences: getIt<SharedPreferences>(),
           ));
+    obs.telemetry.setEntitlementTier(EntitlementTier.free);
     obs.telemetry.bindFlags(obs.flags);
     return obs;
   } catch (error, stackTrace) {
@@ -55,12 +66,15 @@ Future<Observability?> initPocketPianoObservability({
 }
 
 void main() {
+  final processStartedAt = DateTime.now().toUtc();
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
       await configureDependencies();
 
-      final obs = await initPocketPianoObservability();
+      final obs = await initPocketPianoObservability(
+        processStartedAt: processStartedAt,
+      );
       if (obs != null) {
         getIt.registerSingleton<Observability>(obs);
       }

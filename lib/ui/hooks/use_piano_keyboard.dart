@@ -16,6 +16,9 @@ PianoKeyHandler usePianoKeyboard({
   required PianoPlayer player,
   void Function(int midi)? onNoteOn,
   void Function(int midi)? onNoteOff,
+  void Function(int delta)? onOctaveAdjust,
+  void Function(int delta)? onVelocityAdjust,
+  void Function(bool enabled)? onSustainChange,
 }) {
   final activeNotes = useRef<Set<int>>({});
   final isSpaceHeld = useRef<bool>(false);
@@ -59,19 +62,24 @@ PianoKeyHandler usePianoKeyboard({
         result = KeyEventResult.handled;
       } else if (key == LogicalKeyboardKey.keyZ) {
         octave.adjust(-1);
+        onOctaveAdjust?.call(-1);
         result = KeyEventResult.handled;
       } else if (key == LogicalKeyboardKey.keyX) {
         octave.adjust(1);
+        onOctaveAdjust?.call(1);
         result = KeyEventResult.handled;
       } else if (key == LogicalKeyboardKey.keyC) {
         velocity.adjust(-1);
+        onVelocityAdjust?.call(-1);
         result = KeyEventResult.handled;
       } else if (key == LogicalKeyboardKey.keyV) {
         velocity.adjust(1);
+        onVelocityAdjust?.call(1);
         result = KeyEventResult.handled;
       } else if (key == LogicalKeyboardKey.space) {
         isSpaceHeld.value = true;
         sustain.setSustain(true);
+        onSustainChange?.call(true);
         result = KeyEventResult.handled;
       }
     } else if (event is KeyUpEvent) {
@@ -86,6 +94,7 @@ PianoKeyHandler usePianoKeyboard({
       } else if (key == LogicalKeyboardKey.space) {
         isSpaceHeld.value = false;
         sustain.setSustain(false);
+        onSustainChange?.call(false);
         result = KeyEventResult.handled;
       }
     }
@@ -96,5 +105,15 @@ PianoKeyHandler usePianoKeyboard({
     // }
 
     return result;
-  }, [octave, velocity, sustain, player, onNoteOn, onNoteOff]);
+  }, [
+    octave,
+    velocity,
+    sustain,
+    player,
+    onNoteOn,
+    onNoteOff,
+    onOctaveAdjust,
+    onVelocityAdjust,
+    onSustainChange,
+  ]);
 }

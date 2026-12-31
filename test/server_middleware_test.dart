@@ -113,4 +113,57 @@ void main() {
       await exporter.shutdown();
     },
   );
+
+  test(
+    'marketing page embeds cookieless web beacon and CTA attribution attributes',
+    () async {
+      final exporter = OtlpServerExporter.fromEnvironment(
+        serviceName: 'pocketpiano-web-server',
+        environment: const {},
+        flushInterval: Duration.zero,
+      );
+
+      final handler = createPocketPianoHandler(
+        exporter: exporter,
+        webBuildPath: tempWebDir.path,
+      );
+
+      final homeResponse = await handler(
+        Request('GET', Uri.parse('http://localhost:8080/')),
+      );
+      expect(homeResponse.statusCode, 200);
+      final html = await homeResponse.readAsString();
+      expect(
+        html,
+        contains(
+          '<script src="/js/web-beacon.iife.js" defer data-endpoint="https://telemetry.rodydavis.dev"></script>',
+        ),
+      );
+      expect(html, contains('data-beacon-cta="hero_try_web"'));
+      expect(html, contains('data-beacon-platform="web"'));
+      expect(html, contains('data-beacon-cta="hero_download_appstore"'));
+      expect(html, contains('data-beacon-platform="appstore"'));
+      expect(html, contains('data-beacon-cta="hero_download_playstore"'));
+      expect(html, contains('data-beacon-platform="playstore"'));
+
+      final beaconResponse = await handler(
+        Request('GET', Uri.parse('http://localhost:8080/js/web-beacon.iife.js')),
+      );
+      expect(beaconResponse.statusCode, 200);
+      expect(
+        beaconResponse.headers['content-type'],
+        contains('application/javascript'),
+      );
+      expect(
+        beaconResponse.headers['cross-origin-embedder-policy'],
+        'require-corp',
+      );
+      final beaconJs = await beaconResponse.readAsString();
+      expect(beaconJs, contains('/v1/web/beacon'));
+      expect(beaconJs, isNot(contains('document.cookie')));
+      expect(beaconJs, isNot(contains('localStorage')));
+
+      await exporter.shutdown();
+    },
+  );
 }

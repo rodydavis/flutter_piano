@@ -57,10 +57,66 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ThePocketPiano), findsOneWidget);
+    expect(find.byType(ObservabilityRageTapDetector), findsOneWidget);
     // Use predicate to avoid type mismatch issues just in case
     expect(find.byWidgetPredicate((w) => w.runtimeType.toString() == 'Home'), findsOneWidget);
     expect(find.byType(Scaffold), findsOneWidget);
     expect(find.byType(PianoView), findsWidgets);
+  });
+
+  testWidgets('Home emits screen.view and ui.env.snapshot via Wave 2 + Wave 3 wiring', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final reactiveSettings = SettingsService(prefs);
+
+    final obs = await ObservabilityFlutter.init(
+      appSlug: 'pocketpiano',
+      appWriteKey: '',
+      appVersion: packageVersion,
+      flagDefaults: PocketPianoFlag.defaultMap,
+      entitlementTier: EntitlementTier.free,
+      sharedPreferences: prefs,
+      telemetryStorage: MemoryTelemetryStorage(),
+      logStore: MemoryRotatingLogStore(),
+      wireCrashHandlers: false,
+      wireLifecycleFlush: false,
+      captureEnvironmentSnapshot: true,
+      captureColdStart: true,
+      captureFrameJank: true,
+      refreshFlagsOnInit: false,
+      periodicFlushInterval: Duration.zero,
+    );
+    addTearDown(obs.dispose);
+
+    await getIt.reset();
+    addTearDown(getIt.reset);
+    getIt.registerSingleton<PlayerService>(mockPlayerService);
+    getIt.registerSingleton<SettingsService>(reactiveSettings);
+    getIt.registerSingleton<SharedPreferences>(prefs);
+    getIt.registerSingleton<Observability>(obs);
+
+    await tester.binding.setSurfaceSize(const Size(1024, 768));
+    await tester.pumpWidget(const ThePocketPiano());
+    await tester.pumpAndSettle();
+
+    expect(obs.telemetry.entitlementTier, EntitlementTier.free);
+    expect(obs.frameJankMonitor?.isRunning, isTrue);
+    expect(
+      obs.telemetry.client.recentEvents
+          .any((e) => e['eventName'] == ObsEventNames.uiEnvSnapshot),
+      isTrue,
+    );
+    expect(
+      obs.telemetry.client.recentEvents
+          .any((e) => e['eventName'] == ObsEventNames.screenView),
+      isTrue,
+    );
+
+    // Stop the 60s periodic jank timer synchronously before FakeAsync teardown;
+    // full async teardown runs in addTearDown(obs.dispose).
+    obs.frameJankMonitor?.dispose();
   });
 
   testWidgets('Home reacts to OFREP flag updates without restart', (
@@ -76,6 +132,7 @@ void main() {
       appWriteKey: 'pk_pocketpiano_test',
       appVersion: packageVersion,
       flagDefaults: PocketPianoFlag.defaultMap,
+      entitlementTier: EntitlementTier.free,
       sharedPreferences: prefs,
       httpClient: MockClient((request) async {
         if (request.url.path.endsWith('/ofrep/v1/evaluate/flags')) {
@@ -105,6 +162,9 @@ void main() {
       logStore: MemoryRotatingLogStore(),
       wireCrashHandlers: false,
       wireLifecycleFlush: false,
+      captureEnvironmentSnapshot: false,
+      captureColdStart: false,
+      captureFrameJank: false,
       refreshFlagsOnInit: false,
       periodicFlushInterval: Duration.zero,
     );
