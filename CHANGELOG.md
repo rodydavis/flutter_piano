@@ -1,3 +1,10 @@
+## 2026.12.31
+
+- **telemetry**: Added a Diagnostics & Privacy toggle in Settings so you can turn anonymous crash reports and diagnostics off at any time (and clear any unsent reports immediately)
+- **telemetry**: Added an Experimental Features section in Settings with optional beta invite code support
+- **telemetry**: Updated the Privacy Policy and Apple privacy manifest to clearly describe opt-out anonymous diagnostics and confirm all audio synthesis stays on your device
+- **deploy**: Update docker-compose image to pocketpiano.app
+
 ## 2026.11.28
 
 - Add status page link

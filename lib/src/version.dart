@@ -1,2 +1,2 @@
 // Generated code. Do not modify.
-const packageVersion = '2026.11.28+505';
+const packageVersion = '2026.12.31+506';
