@@ -10,7 +10,7 @@ flag {
   default_bool: true
   kill_switch: false
   targeting {
-    platforms: ["ios", "android", "web"]
+    platforms: ["ios", "ipados", "android", "web"]
     rollout_percent: 100.0
     salt: "chord_recognition_r1"
   }
@@ -25,7 +25,7 @@ flag {
   default_bool: true
   kill_switch: false
   targeting {
-    platforms: ["ios", "android", "web"]
+    platforms: ["ios", "ipados", "android", "web"]
     rollout_percent: 100.0
     salt: "split_keyboard_r1"
   }
@@ -40,7 +40,7 @@ flag {
   default_bool: false
   kill_switch: false
   targeting {
-    platforms: ["ios", "android", "web"]
+    platforms: ["ios", "ipados", "android", "web"]
     groups: ["beta_testers"]
     rollout_percent: 0.0
     salt: "exp_sustain_pedal_r1"

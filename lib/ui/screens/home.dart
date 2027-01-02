@@ -117,6 +117,11 @@ class Home extends HookWidget {
               fallback: true,
             ) ??
             true;
+        final expSustainPedalEnabled = observability?.flags.isEnabled(
+              PocketPianoFlag.expSustainPedal,
+              fallback: false,
+            ) ??
+            false;
 
         if (chordRecognitionEnabled &&
             chord.activeNoteCount >= 2 &&
@@ -321,6 +326,18 @@ class Home extends HookWidget {
                       );
                     }),
                   ),
+                  if (expSustainPedalEnabled)
+                    _ExperimentalSustainPedalBar(
+                      sustainActive: sustain.value,
+                      label: context.locale.sustain,
+                      onChanged: (enabled) {
+                        sessionTracker.onSustainChanged(
+                          enabled,
+                          inputMethod: InputMethod.touch,
+                        );
+                        sustain.setSustain(enabled);
+                      },
+                    ),
                 ],
               ),
             ),
@@ -463,6 +480,134 @@ class _MarqueeTextState extends State<_MarqueeText>
           ),
         );
       },
+    );
+  }
+}
+
+class _ExperimentalSustainPedalBar extends StatefulWidget {
+  const _ExperimentalSustainPedalBar({
+    required this.sustainActive,
+    required this.label,
+    required this.onChanged,
+  });
+
+  final bool sustainActive;
+  final String label;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  State<_ExperimentalSustainPedalBar> createState() =>
+      _ExperimentalSustainPedalBarState();
+}
+
+class _ExperimentalSustainPedalBarState
+    extends State<_ExperimentalSustainPedalBar> {
+  bool _momentaryPressed = false;
+
+  void _setMomentary(bool pressed) {
+    if (_momentaryPressed == pressed) return;
+    setState(() => _momentaryPressed = pressed);
+    if (pressed) {
+      if (!widget.sustainActive) {
+        widget.onChanged(true);
+      }
+    } else if (widget.sustainActive) {
+      widget.onChanged(false);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_momentaryPressed && widget.sustainActive) {
+      widget.onChanged(false);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final active = widget.sustainActive;
+    final bgColor = active
+        ? theme.colorScheme.primary
+        : theme.colorScheme.secondary;
+    final fgColor = active
+        ? theme.colorScheme.primaryForeground
+        : theme.colorScheme.secondaryForeground;
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        key: const ValueKey('exp_sustain_pedal_bar'),
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.background,
+          border: Border(
+            top: BorderSide(color: theme.colorScheme.border),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                button: true,
+                toggled: active,
+                label: widget.label,
+                child: Listener(
+                  onPointerDown: (_) => _setMomentary(true),
+                  onPointerUp: (_) => _setMomentary(false),
+                  onPointerCancel: (_) => _setMomentary(false),
+                  child: AnimatedContainer(
+                    key: const ValueKey('exp_sustain_pedal_control'),
+                    duration: const Duration(milliseconds: 100),
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: bgColor,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: active
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.border,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          active ? LucideIcons.disc : LucideIcons.circleDot,
+                          size: 16,
+                          color: fgColor,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          widget.label,
+                          style: theme.textTheme.small.copyWith(
+                            color: fgColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            ShadIconButton.outline(
+              key: const ValueKey('exp_sustain_pedal_latch'),
+              onPressed: () {
+                _momentaryPressed = false;
+                widget.onChanged(!active);
+              },
+              icon: Icon(
+                active ? LucideIcons.lock : LucideIcons.lockOpen,
+                size: 16,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

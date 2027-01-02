@@ -222,4 +222,108 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     verify(() => mockPlayerService.setSustain(true)).called(1);
   });
+
+  testWidgets('exp_sustain_pedal gates on-screen sustain pedal control cleanly', (
+    WidgetTester tester,
+  ) async {
+    when(() => mockPlayerService.stopSustain()).thenAnswer((_) async {});
+    when(() => mockPlayerService.setSustain(any())).thenReturn(null);
+
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final reactiveSettings = SettingsService(prefs);
+    var sustainPedalEnabled = false;
+
+    final obs = await ObservabilityFlutter.init(
+      appSlug: 'pocketpiano',
+      appWriteKey: 'pk_pocketpiano_test',
+      appVersion: packageVersion,
+      flagDefaults: PocketPianoFlag.defaultMap,
+      entitlementTier: EntitlementTier.free,
+      sharedPreferences: prefs,
+      httpClient: MockClient((request) async {
+        if (request.url.path.endsWith('/ofrep/v1/evaluate/flags')) {
+          return http.Response(
+            jsonEncode({
+              'flags': [
+                {
+                  'key': PocketPianoFlag.expSustainPedal,
+                  'value': sustainPedalEnabled,
+                  'reason': sustainPedalEnabled ? 'TARGETING_MATCH' : 'DEFAULT',
+                  'metadata': {
+                    'valueType': 'BOOL',
+                    'fallback': false,
+                    'killSwitch': false,
+                    'experimentalEligible': true,
+                    'experimentalDefaultOn': true,
+                    'source': 'git_base',
+                  },
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+      telemetryStorage: MemoryTelemetryStorage(),
+      logStore: MemoryRotatingLogStore(),
+      wireCrashHandlers: false,
+      wireLifecycleFlush: false,
+      captureEnvironmentSnapshot: false,
+      captureColdStart: false,
+      captureFrameJank: false,
+      refreshFlagsOnInit: false,
+      periodicFlushInterval: Duration.zero,
+    );
+    addTearDown(obs.dispose);
+
+    await getIt.reset();
+    addTearDown(getIt.reset);
+    getIt.registerSingleton<PlayerService>(mockPlayerService);
+    getIt.registerSingleton<SettingsService>(reactiveSettings);
+    getIt.registerSingleton<SharedPreferences>(prefs);
+    getIt.registerSingleton<Observability>(obs);
+
+    await tester.binding.setSurfaceSize(const Size(1024, 768));
+    await tester.pumpWidget(const ThePocketPiano());
+    await tester.pumpAndSettle();
+
+    // Default OFF -> experimental sustain pedal bar is hidden.
+    expect(find.byKey(const ValueKey('exp_sustain_pedal_control')), findsNothing);
+
+    // Enabling via OFREP refresh shows the sustain pedal bar reactively.
+    sustainPedalEnabled = true;
+    await obs.flags.refresh(applyImmediately: true);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('exp_sustain_pedal_control')),
+      findsOneWidget,
+    );
+
+    // Tapping the latch button toggles sustain ON then OFF.
+    await tester.tap(find.byKey(const ValueKey('exp_sustain_pedal_latch')));
+    await tester.pump();
+    verify(() => mockPlayerService.setSustain(true)).called(1);
+
+    await tester.tap(find.byKey(const ValueKey('exp_sustain_pedal_latch')));
+    await tester.pump();
+    verify(() => mockPlayerService.stopSustain()).called(1);
+
+    // Press-and-hold momentary pedal engages on down and releases on up.
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('exp_sustain_pedal_control'))),
+    );
+    await tester.pump();
+    verify(() => mockPlayerService.setSustain(true)).called(1);
+    await gesture.up();
+    await tester.pump();
+    verify(() => mockPlayerService.stopSustain()).called(1);
+
+    // Turning the flag OFF hides the pedal bar again reactively.
+    sustainPedalEnabled = false;
+    await obs.flags.refresh(applyImmediately: true);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('exp_sustain_pedal_control')), findsNothing);
+  });
 }

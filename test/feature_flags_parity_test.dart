@@ -36,5 +36,19 @@ void main() {
       reason: 'Flag keys in PocketPianoFlag must match config/flags.textproto',
     );
     expect(parsedDefaults, PocketPianoFlag.defaultMap);
+
+    final platformsPattern = RegExp(r'platforms:\s*\[([^\]]*)\]');
+    for (final match in blockPattern.allMatches(content)) {
+      final block = match.group(1)!;
+      final key = keyPattern.firstMatch(block)?.group(1);
+      final platformsRaw = platformsPattern.firstMatch(block)?.group(1) ?? '';
+      if (platformsRaw.contains('"ios"')) {
+        expect(
+          platformsRaw,
+          contains('"ipados"'),
+          reason: 'Flag $key targets "ios" and must also include "ipados"',
+        );
+      }
+    }
   });
 }
