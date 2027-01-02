@@ -1,3 +1,8 @@
+## 2027.1.2
+
+- **flags**: Added an experimental on-screen Sustain Pedal control bar below the keyboard (opt-in under Settings → Experimental Features)
+- **flags**: Enabled iPad support for experimental feature toggles and remote feature updates
+
 ## 2026.12.31
 
 - **piano,ui,ci**: Fixed the top bar title clipping controls on smaller phones with a compact layout and smooth scrolling title.
